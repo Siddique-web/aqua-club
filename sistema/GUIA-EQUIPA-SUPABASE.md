@@ -32,6 +32,7 @@ SQL Editor → New query → Run:
 11. `sistema/supabase/schema_v11_carga.sql` (heartbeat mais leve com muita gente)
 12. `sistema/supabase/schema_v12_chamados_cliente.sql` (cliente vê aceite/concluído ao vivo)
 13. `sistema/supabase/schema_v13_senhas.sql` (hash das senhas da equipa na nuvem)
+14. `sistema/supabase/schema_v14_limpar_ops.sql` (esvazia pedidos, eventos e chamados; não mexe na equipa)
 
 **Authentication → Providers → Email:** ligue “Allow new users to sign up”.  
 Para o cliente entrar logo após criar conta, desligue **Confirm email**.

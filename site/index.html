@@ -2141,7 +2141,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops103"></script>
+<script src="i18n.js?v=ops104"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -2630,13 +2630,13 @@ const REVIEWS = [];
 
   /* identidade do aparelho, dados do cliente e histórico (ficam neste telemóvel) */
   const DEVICE = (() => { let d = store.get('aq.dev'); if (!d) { d = uid(); store.set('aq.dev', d); } return d; })();
-  if (!store.get('aq.cloud.reset.v2')) {
+  if (!store.get('aq.cloud.reset.v3')) {
     store.set('aq.orders', '[]');
     store.set('aq.os.bus', JSON.stringify({ orders: [], calls: [] }));
     store.set('aq.call', '');
     store.set('aq.callLog', '[]');
     try { localStorage.removeItem('aqua_api'); } catch (e) { /* */ }
-    store.set('aq.cloud.reset.v2', '1');
+    store.set('aq.cloud.reset.v3', '1');
   }
   let history = []; try { history = JSON.parse(store.get('aq.orders') || '[]'); } catch (e) { history = []; }
   history.forEach((o) => {
@@ -6376,7 +6376,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops103').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops104').catch(function () {});
   });
 }
 </script>
