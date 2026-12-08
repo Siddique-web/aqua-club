@@ -1082,6 +1082,11 @@ html:not(.staff-chrome) .fabs{bottom:max(.75rem, env(safe-area-inset-bottom,0px)
 @keyframes sheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.dlg[open]{animation:none}}
 #payDlg[open],#histDlg[open]{animation:none}
+.dlg.pay-dlg[open]{display:flex;flex-direction:column;width:min(640px,100%);max-width:100%;height:min(100dvh,920px);max-height:100dvh;overflow:hidden;min-width:0}
+.pay-dlg > .dhead{flex:none;position:relative;top:auto;z-index:6;padding:.85rem .9rem .4rem;margin:0;background:#fff;box-shadow:0 8px 16px -14px rgba(0,0,0,.45)}
+.pay-dlg .pay-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 .9rem 1rem}
+.pay-dlg .pay-foot{flex:none;display:grid;gap:.4rem;padding:.55rem .9rem calc(.75rem + env(safe-area-inset-bottom,0px));background:#fff;border-top:1.5px solid var(--cyan-line);box-shadow:0 -10px 18px -16px rgba(0,0,0,.4)}
+@media(min-width:700px){.dlg.pay-dlg[open]{height:min(92dvh,860px);max-height:92dvh;border-radius:28px;margin:auto;width:min(680px,96vw)}}
 @media(min-width:700px){.dlg{margin:auto;border-radius:28px;max-height:92dvh}}
 dialog:not([open]){display:none!important}
 .dlg.cart-dlg[open]{display:flex;flex-direction:column;width:min(640px,100%);max-width:100%;height:min(100dvh,920px);max-height:100dvh;overflow:hidden;min-width:0}
@@ -1979,8 +1984,13 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   <div class="dfoot"><button class="linkbtn" type="button" id="histPdf" data-i18n="cart.pdfAll">Exportar pedidos em PDF</button><button class="linkbtn" type="button" id="histOut" data-acc="out" hidden data-i18n="acc.out">Sair da conta</button><button class="btn btn-line" type="button" id="histMenu" data-i18n="cart.another">Fazer outro pedido</button></div>
 </div></dialog>
 
-<dialog class="dlg" id="payDlg" aria-labelledby="payT"><div class="dpad">
-  <div class="dhead"><h2 id="payT" data-i18n="pay.title">Pagar a conta</h2><button class="dx" type="button" data-close data-i18n-aria="dlg.close">✕</button></div>
+<dialog class="dlg pay-dlg" id="payDlg" aria-labelledby="payT">
+  <div class="dhead">
+    <button class="dback" type="button" id="payBack" data-close data-i18n-aria="pay.back"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg></button>
+    <h2 id="payT" data-i18n="pay.title">Pagar a conta</h2>
+    <button class="dx" type="button" data-close data-i18n-aria="dlg.close">✕</button>
+  </div>
+  <div class="dpad pay-scroll">
   <div id="paySum">
     <button type="button" class="hs warn pay-jump" id="payJump"><b id="paySumTitle">A pagar</b><strong id="payAmt">0 MT</strong><span id="paySumLab"></span></button>
   </div>
@@ -2012,9 +2022,13 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   <div class="pays" id="payMethods" role="radiogroup" data-i18n-aria="pay.methods"></div>
   <div id="payInfo"></div>
   <p class="msg" id="payMsg" role="status" aria-live="polite"></p>
-  <button class="btn btn-line btn-block" type="button" id="payCallWaiter">Pedir a conta ao garçom</button>
-  <button class="btn btn-cyan btn-block" type="button" id="payGo" hidden></button>
-</div></dialog>
+  </div>
+  <div class="pay-foot">
+    <button class="btn btn-line btn-block" type="button" id="payLater" data-i18n="pay.later">Continuar no site</button>
+    <button class="btn btn-line btn-block" type="button" id="payCallWaiter">Pedir a conta ao garçom</button>
+    <button class="btn btn-cyan btn-block" type="button" id="payGo" hidden></button>
+  </div>
+</dialog>
 
 <dialog class="dlg" id="termsDlg" aria-labelledby="termsT"><div class="dpad">
   <div class="dhead"><h2 id="termsT" data-i18n="terms.title">Termos do pedido</h2><button class="dx" type="button" data-close data-i18n-aria="dlg.close">✕</button></div>
@@ -2141,7 +2155,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops105"></script>
+<script src="i18n.js?v=ops106"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -5282,6 +5296,28 @@ const REVIEWS = [];
     if (!data) store.set('aq.payResume', '');
     else store.set('aq.payResume', JSON.stringify(Object.assign({ at: Date.now() }, data)));
   }
+  let payCleared = false;
+  function parkPaySheet() {
+    const o = payBasket[0] || unpaidForBill();
+    const due = payBasket.length ? payShareAmount() : owedTotal();
+    if (due <= 0 && !o) { savePayResume(null); return; }
+    savePayResume({
+      hold: !!(paySel && paySel.number),
+      parked: true,
+      method: paySel && paySel.id,
+      amount: due,
+      ids: (payBasket.length ? payBasket : owed()).map((x) => x.id).filter(Boolean),
+      orderId: o && o.id,
+      code: o && o.code
+    });
+  }
+  function leavePaySheet(quiet) {
+    parkPaySheet();
+    payCleared = false;
+    try { payDlg.close(); } catch (e) { /* */ }
+    updateFabs();
+    if (!quiet) say(tr('pay.laterOk'));
+  }
   function copyPayNumber(digits, el) {
     const text = String(digits || '').replace(/\D/g, '');
     const done = () => { if (el) el.textContent = tr('pay.copied') + ' · ' + (paySel && paySel.number || text); say('Número copiado.'); };
@@ -5487,14 +5523,19 @@ const REVIEWS = [];
       const pt = $('#payT');
       if (pt) pt.textContent = change ? tr('pay.changeMethod') : tr('pay.title');
       if (!payDlg.open) payDlg.showModal();
-      if (paySendNow) revealPaySend();
+      const resume = readPayResume();
+      if (resume && resume.parked) savePayResume(Object.assign({}, resume, { parked: false }));
+      if (paySendNow) {
+        if (resume && resume.method && resume.method !== 'pos') applyPayMethod(resume.method);
+        else revealPaySend();
+      }
     } finally {
       payBusy = false;
     }
   }
   function maybeResumePay() {
     const r = readPayResume();
-    if (!r || !r.hold || !r.method || r.method === 'pos') return;
+    if (!r || r.parked || !r.hold || !r.method || r.method === 'pos') return;
     const ids = Array.isArray(r.ids) ? r.ids : [r.orderId];
     const list = ids.map((id) => history.find((x) => String(x.id) === String(id) || x.code === r.code)).filter((o) => o && orderRemain(o) > 0);
     const o = list[0] || history.find((x) => String(x.id) === String(r.orderId) || x.code === r.code);
@@ -5591,12 +5632,14 @@ const REVIEWS = [];
       if (paySel.id === 'pos' || !paySel.number) {
         await applyPayBasket('unpaid', 'pos');
         savePayResume(null);
+        payCleared = true;
         saveHist(); renderHist(); updateFabs(); paintOrderView(); payDlg.close();
         say('Pagamento no local (POS).', 'ok');
         return;
       }
       await applyPayBasket('paid_declared', paySel.id);
       savePayResume(null);
+      payCleared = true;
       saveHist(); renderHist(); updateFabs(); paintOrderView(); payDlg.close();
       say(paySplit.on ? tr('pay.shareOk', { m: money(payShareAmount()) }) : 'Pagamento declarado.', 'ok');
     } catch (e) {
@@ -5604,6 +5647,12 @@ const REVIEWS = [];
       msg.textContent = code === 'not_on_site' || code === 'need_site' ? tr('pay.tooFar') : code === 'pay_window' ? tr('pay.windowGone') : tr('pay.fail', { e: e.message || e });
       say(msg.textContent, 'err');
     }
+  });
+  $('#payLater')?.addEventListener('click', (e) => { e.preventDefault(); leavePaySheet(); });
+  payDlg?.addEventListener('close', () => {
+    if (payCleared) { payCleared = false; savePayResume(null); return; }
+    parkPaySheet();
+    updateFabs();
   });
   $('#payCallWaiter')?.addEventListener('click', () => {
     payBasket.forEach((o) => { o.billAsked = true; });
@@ -5950,7 +5999,10 @@ const REVIEWS = [];
       else openHist();
     }
   });
-  $('#fabOwe')?.addEventListener('click', () => openPayAll({ sendNow: true }));
+  $('#fabOwe')?.addEventListener('click', () => {
+    const r = readPayResume();
+    openPayAll({ sendNow: !!(r && r.method && r.method !== 'pos') });
+  });
   $('#menuCartBtn')?.addEventListener('click', () => openCartView());
   $('#menuAsideSend')?.addEventListener('click', () => openCartView());
   $('#shopCartBtn')?.addEventListener('click', (e) => {
@@ -6386,7 +6438,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops105').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops106').catch(function () {});
   });
 }
 </script>
