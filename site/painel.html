@@ -320,9 +320,9 @@ const LATE_MIN = 20;       /* pedido entregue e por pagar há mais de X minutos 
       const payCol = document.createElement('div'); payCol.className = 'col'; payCol.style.gridColumn = '1 / -1';
       payCol.innerHTML = `<h2>Transferências a confirmar<span>${decl.length}</span></h2>`;
       decl.forEach((o) => {
-        const method = o.payment_method === 'emola' ? 'e-Mola Movitel 87 452 1897' : o.payment_method === 'mpesa' ? 'M-Pesa Vodacom 84 596 1528' : (METHOD[o.payment_method] || o.payment_method || '');
+        const method = o.payment_method === 'emola' ? 'e-Mola Movitel 87 978 2782' : o.payment_method === 'mpesa' ? 'M-Pesa Vodacom 85 278 2254' : (METHOD[o.payment_method] || o.payment_method || '');
         const el = card(o);
-        el.insertAdjacentHTML('beforeend', `<p><b>${esc(method)}</b> · titular Siddique Faizy Rego${o.payment_ref ? ' · SMS ' + esc(o.payment_ref) : ''}</p>`);
+        el.insertAdjacentHTML('beforeend', `<p><b>${esc(method)}</b> · titular João César${o.payment_ref ? ' · SMS ' + esc(o.payment_ref) : ''}</p>`);
         payCol.appendChild(el);
       });
       box.appendChild(payCol);

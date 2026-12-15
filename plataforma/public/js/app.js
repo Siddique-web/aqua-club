@@ -713,7 +713,7 @@ async function loadAdmin() {
       ${d.recent.filter((o) => o.payment_status === 'declared').map((o) => `<tr>
         <td><b>${o.code}</b><div class="muted">${(o.items||[]).map((i)=>i.qty+'× '+i.name).join(', ')}</div></td>
         <td>${o.customer_name || '—'}<div class="muted">${o.customer_phone || ''}</div></td>
-        <td>${o.payment_method === 'emola' ? 'e-Mola 87 452 1897' : o.payment_method === 'mpesa' ? 'M-Pesa 84 596 1528' : (o.payment_method || '—')}<div class="muted">ref. ${o.payment_ref || o.code} · Siddique Faizy Rego</div></td>
+        <td>${o.payment_method === 'emola' ? 'e-Mola 87 978 2782' : o.payment_method === 'mpesa' ? 'M-Pesa 85 278 2254' : (o.payment_method || '—')}<div class="muted">ref. ${o.payment_ref || o.code} · João César</div></td>
         <td>${money(o.total)}</td>
         <td class="ops">
           <button class="btn btn-ok" data-conf="${o.id}">Confirmar → A preparar</button>

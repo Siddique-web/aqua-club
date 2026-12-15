@@ -1483,8 +1483,8 @@ export const CLUB = {
   email: 'info@aquaclub.co.mz',
   currency: 'MT',
   payments: {
-    mpesa: { name: 'M-Pesa', network: 'Vodacom', number: '84 596 1528', digits: '845961528', holder: 'Siddique Faizy Rego' },
-    emola: { name: 'e-Mola', network: 'Movitel', number: '87 452 1897', digits: '874521897', holder: 'Siddique Faizy Rego' },
+    mpesa: { name: 'M-Pesa', network: 'Vodacom', number: '85 278 2254', digits: '852782254', holder: 'João César' },
+    emola: { name: 'e-Mola', network: 'Movitel', number: '87 978 2782', digits: '879782782', holder: 'João César' },
     pos: { name: 'POS / cartão', number: null }
   }
 };

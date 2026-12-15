@@ -2089,7 +2089,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
     <div class="guest-hero">
       <img src="assets/logo.webp" alt="" width="40" height="40" onerror="this.src='assets/logo.png'">
       <h2>Bem-vindo ao Aqua Club</h2>
-      <p>Para pedir ou chamar o garçom, crie conta ou entre. No registo use o número onde tem WhatsApp.</p>
+      <p id="guestWhy">Para pedir ou chamar o garçom, crie conta ou entre. No registo use o número onde tem WhatsApp.</p>
     </div>
     <div class="guest-seg" role="tablist" aria-label="Entrar ou criar conta">
       <button type="button" role="tab" id="guestTabUp" aria-selected="true">Criar conta</button>
@@ -2155,7 +2155,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops106"></script>
+<script src="i18n.js?v=ops108"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -2173,8 +2173,8 @@ const MODE = 'desk';
    ⚠️ Troque os números abaixo pelos reais (M-Pesa / e-Mola) antes de publicar. */
 const PAYMENT = { methods: [
   { id: 'pos', label: 'POS no local', short: 'Cartão com o garçom', hint: 'O garçom traz o terminal à sua mesa. Só em Metical (MT) — sem câmbio.' },
-  { id: 'mpesa', label: 'M-Pesa (Vodacom)', short: 'Transferência Vodacom', number: '84 596 1528', digits: '845961528', holder: 'Siddique Faizy Rego', network: 'Vodacom', hint: 'Copie o número, abra o M-Pesa e transfira. Quando voltar, o pedido continua neste telemóvel.' },
-  { id: 'emola', label: 'e-Mola (Movitel)', short: 'Transferência Movitel', number: '87 452 1897', digits: '874521897', holder: 'Siddique Faizy Rego', network: 'Movitel', hint: 'Copie o número, abra o e-Mola e transfira. Quando voltar, o pedido continua neste telemóvel.' }
+  { id: 'mpesa', label: 'M-Pesa (Vodacom)', short: 'Transferência Vodacom', number: '85 278 2254', digits: '852782254', holder: 'João César', network: 'Vodacom', hint: 'Copie o número, abra o M-Pesa e transfira. Quando voltar, o pedido continua neste telemóvel.' },
+  { id: 'emola', label: 'e-Mola (Movitel)', short: 'Transferência Movitel', number: '87 978 2782', digits: '879782782', holder: 'João César', network: 'Movitel', hint: 'Copie o número, abra o e-Mola e transfira. Quando voltar, o pedido continua neste telemóvel.' }
 ] };
 
 /* ===== MENU — edite aqui os pratos e os preços (em MT) =====
@@ -3154,21 +3154,56 @@ const REVIEWS = [];
   function openGuestAuth(tab) {
     const hasSaved = vaultRows().length > 0;
     showGuestTab(tab || (hasSaved ? 'in' : 'up'));
-    $('#guestDlg').showModal();
+    const dlg = $('#guestDlg');
+    if (dlg && !dlg.open) dlg.showModal();
   }
-  async function afterGuest(fn) {
+  let guestIntentKind = 'cart';
+  function guestWhyCopy(kind) {
+    const k = kind || guestIntentKind || 'cart';
+    const key = k === 'add' ? 'acc.needAdd' : k === 'call' ? 'acc.needCall' : 'acc.needCart';
+    try { return tr(key); } catch (e) { return 'Para pedir ou chamar o garçom, crie conta ou entre.'; }
+  }
+  function setGuestIntent(kind) {
+    guestIntentKind = kind || 'cart';
+    const p = $('#guestWhy');
+    if (p) p.textContent = guestWhyCopy(kind);
+  }
+  async function afterGuest(fn, kind) {
     try { await initBackend(); } catch (e) { /* */ }
-    if (!sb) { openGuestAuth('up'); guestMsg('err', 'Sem ligação à nuvem. Tente de novo.'); return; }
+    if (!sb) {
+      openGuestAuth('up');
+      setGuestIntent(kind);
+      guestMsg('err', 'Sem ligação à nuvem. Tente de novo.');
+      return;
+    }
     await loadGuest();
     if (guest && guest.id) return fn();
     pendingGuestFn = fn;
+    try { $('#itemDlg')?.close(); } catch (e) { /* */ }
+    setGuestIntent(kind);
     openGuestAuth(vaultRows().length ? 'in' : 'up');
+    guestMsg('', guestWhyCopy(kind));
+    const dlg = $('#guestDlg');
+    if (!(dlg && dlg.open && dlg.dataset.asked === '1')) say(tr('acc.needToast'));
+    if (dlg) dlg.dataset.asked = '1';
   }
   function finishGuestAuth() {
     const fn = pendingGuestFn; pendingGuestFn = null;
-    try { $('#guestDlg').close(); } catch (e) { /* */ }
+    const dlg = $('#guestDlg');
+    if (dlg) dlg.dataset.asked = '';
+    try { dlg?.close(); } catch (e) { /* */ }
     if (fn) fn();
   }
+  function wrapGuestDone() {
+    const had = pendingGuestFn;
+    finishGuestAuth();
+    if (!had) openAccount();
+  }
+  $('#guestDlg')?.addEventListener('close', () => {
+    const dlg = $('#guestDlg');
+    if (dlg) dlg.dataset.asked = '';
+    if (!guest || !guest.id) pendingGuestFn = null;
+  });
   function mzPhone(v) {
     const n = normPhone(v);
     return n && /^2588[2-7]\d{7}$/.test(n) ? n : '';
@@ -3250,7 +3285,7 @@ const REVIEWS = [];
       if (wantKeep('#gKeepUp')) rememberOnPhone(email, pass, name, phone);
       else clearPending();
       guestMsg('ok', 'Conta criada e ligada. Bem-vindo, ' + guest.name.split(' ')[0] + '.');
-      setTimeout(() => { finishGuestAuth(); openAccount(); }, 350);
+      setTimeout(() => wrapGuestDone(), 350);
     } catch (err) {
       const msg = authErr(err);
       guestMsg('err', msg);
@@ -3291,7 +3326,7 @@ const REVIEWS = [];
       rememberOnPhone(email, pass, guest.name, guest.phone);
       clearPending();
       guestMsg('ok', 'Sessão iniciada. A conta ficou neste telemóvel.');
-      setTimeout(() => { finishGuestAuth(); openAccount(); }, 250);
+      setTimeout(() => wrapGuestDone(), 250);
     } catch (err) {
       guestMsg('err', authErr(err));
       if (/incorrectos|Invalid login/i.test(String((err && err.message) || ''))) showManualLogin(true);
@@ -3983,7 +4018,7 @@ const REVIEWS = [];
   $('#fabOrder').addEventListener('click', () => afterGuest(() => {
     pendingAdd = null;
     openPlace();
-  }));
+  }, 'cart'));
   paintPlaceChip();
 
   function fillTables() {
@@ -4602,6 +4637,10 @@ const REVIEWS = [];
   function pizzaTakeFee() { return pizzaTakeCount() * PIZZA_TAKE_FEE; }
   function grandTotal() { return total() + deliveryFee() + pizzaTakeFee(); }
   function addToCart(id, qty, note, extras, doneness) {
+    if (!guest || !guest.id) {
+      afterGuest(() => addToCart(id, qty, note, extras, doneness), 'add');
+      return;
+    }
     if (!placeReady(place)) {
       pendingAdd = () => addToCart(id, qty, note, extras, doneness);
       savePending({ kind: 'item', id, qty, note, extras: extras || [], doneness });
@@ -4826,6 +4865,7 @@ const REVIEWS = [];
     grid.scrollTop = resetTop ? 0 : keepY;
   }
   function openCart() {
+    if (!guest || !guest.id) { afterGuest(() => openCart(), 'cart'); return; }
     cart = loadCart();
     if (!placeReady(place)) {
       pendingAdd = () => openCart();
@@ -4885,7 +4925,7 @@ const REVIEWS = [];
     else openPlace();
   });
   $('#sendOrder').addEventListener('click', async () => {
-    if (!guest || !guest.id) { afterGuest(() => $('#sendOrder').click()); return; }
+    if (!guest || !guest.id) { afterGuest(() => $('#sendOrder').click(), 'cart'); return; }
     const msg = $('#cartMsg'); msg.textContent = '';
     if (!placeReady(place)) { msg.textContent = tr('place.set'); openPlace(); return; }
     if (!$('#cartEdit').classList.contains('checkout')) { enterCheckout(); return; }
@@ -5866,7 +5906,7 @@ const REVIEWS = [];
     return '';
   }
   function openCall(reason) {
-    if (!guest || !guest.id) { afterGuest(() => openCall(reason)); return; }
+    if (!guest || !guest.id) { afterGuest(() => openCall(reason), 'call'); return; }
     SCallReason = reason || 'urgent_other';
     if (call && (call.status === 'pending' || call.status === 'accepted' || call.status === 'sent')) {
       $('#callForm').hidden = true; $('#callStatus').hidden = false; paintCall(); callDlg.showModal(); return;
@@ -5879,6 +5919,7 @@ const REVIEWS = [];
   }
   let SCallReason = 'urgent_other';
   async function startCall(reason, extraNote) {
+    if (!guest || !guest.id) { afterGuest(() => startCall(reason, extraNote), 'call'); return false; }
     const msg = $('#callMsg');
     if (call && ['pending', 'sent', 'accepted'].includes(call.status)) {
       if (reason === 'request_bill' || reason === 'conta') { afterBillCall(); return true; }
@@ -5942,7 +5983,7 @@ const REVIEWS = [];
   $('#callMesaMinus')?.addEventListener('click', () => bumpMesa('call', -1));
   $('#callMesaPlus')?.addEventListener('click', () => bumpMesa('call', 1));
   bindMesaInput('call');
-  $('#fabCall').addEventListener('click', (e) => { e.preventDefault(); afterGuest(() => openCall('urgent_other')); });
+  $('#fabCall').addEventListener('click', (e) => { e.preventDefault(); afterGuest(() => openCall('urgent_other'), 'call'); });
 
   /* botões flutuantes */
   function latestLiveOrder() {
@@ -6433,12 +6474,12 @@ const REVIEWS = [];
 })();
 </script>
 <script src="os-config.js?v=ops87"></script>
-<script src="garcom.js?v=ops93"></script>
+<script src="garcom.js?v=ops94"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops106').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops108').catch(function () {});
   });
 }
 </script>

@@ -1943,7 +1943,7 @@
   function cardO(o) {
     const mth = payMethodOf(o);
     const pst = payStatusOf(o);
-    const payLine = mth === 'emola' ? 'e-Mola 87 452 1897 · Siddique Faizy Rego' : mth === 'mpesa' ? 'M-Pesa 84 596 1528 · Siddique Faizy Rego' : mth === 'pos' ? 'POS no local — o garçom passa o cartão à mesa' : (mth || '');
+    const payLine = mth === 'emola' ? 'e-Mola 87 978 2782 · João César' : mth === 'mpesa' ? 'M-Pesa 85 278 2254 · João César' : mth === 'pos' ? 'POS no local — o garçom passa o cartão à mesa' : (mth || '');
     const maps = o.navUrl || o.mapsUrl || (o.lat && o.lng ? 'https://www.google.com/maps?q=' + o.lat + ',' + o.lng : '');
     const phone = o.customer_phone || (o.customer && o.customer.phone) || '';
     const admin = S.me && S.me.role === 'admin';
