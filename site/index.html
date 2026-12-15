@@ -2110,17 +2110,18 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
       <p class="guest-note"><span data-i18n="legal.accept">Ao criar conta aceita os termos e a privacidade: os dados servem só para reservas, atendimento e histórico de pedidos.</span> <a href="legal.html" data-i18n="foot.legal">Termos e privacidade</a></p>
     </form>
     <form class="guest-form" id="guestFormIn" hidden novalidate>
+      <div class="guest-confirm" id="gConfirmBox" hidden>
+        <p class="guest-confirm-t" data-i18n="acc.confirmAsk">Quer entrar com esta conta?</p>
+        <p class="guest-confirm-who" id="gConfirmWho"></p>
+        <p class="guest-hint" id="gConfirmMail"></p>
+        <p class="guest-hint" id="gConfirmPassLab" data-i18n="acc.confirmPass">Palavra-passe já neste telemóvel</p>
+        <button class="btn btn-cyan btn-block" type="submit" id="gConfirmYes" data-i18n="acc.confirmYes">Sim, entrar</button>
+        <button class="btn btn-line btn-block" type="button" id="gConfirmOther">Usar outra conta</button>
+        <p class="guest-hint" data-i18n="acc.confirmHint">E-mail e palavra-passe com que se cadastrou estão neste telemóvel. Não precisa de os voltar a escrever.</p>
+      </div>
       <div class="guest-saved" id="gSavedBox" hidden>
         <p class="guest-saved-lab">Conta neste telemóvel</p>
         <div class="guest-saved-list" id="gSavedList"></div>
-      </div>
-      <div class="guest-confirm" id="gConfirmBox" hidden>
-        <p class="guest-confirm-t">Quer entrar com esta conta?</p>
-        <p class="guest-confirm-who" id="gConfirmWho"></p>
-        <p class="guest-hint" id="gConfirmMail"></p>
-        <p class="guest-hint">Os dados já estão neste telemóvel. Confirme para entrar sem voltar a escrever.</p>
-        <button class="btn btn-cyan btn-block" type="submit" id="gConfirmYes">Sim, entrar</button>
-        <button class="btn btn-line btn-block" type="button" id="gConfirmOther">Usar outra conta</button>
       </div>
       <div id="gManualIn">
       <label><span class="g-ico-lab"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>E-mail</span><input name="username" id="gEmailIn" type="email" autocomplete="username" required placeholder="nome@email.com"></label>
@@ -2155,7 +2156,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops109"></script>
+<script src="i18n.js?v=ops110"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -2712,6 +2713,8 @@ const REVIEWS = [];
         if (!error && data && data.length) { dbTables = data; tables = data.map((r) => ({ code: r.code, zone: r.zone })); }
         await loadGuest();
         await handleGuestReturn();
+        const waitingMail = $('#guestWaitMail') && !$('#guestWaitMail').hidden;
+        if (!(guest && guest.id) && !authReturnPending() && !waitingMail) offerSavedLogin(false);
       } catch (e) {
         console.warn('Sistema indisponível; a usar WhatsApp.', e);
         sb = null;
@@ -2838,7 +2841,8 @@ const REVIEWS = [];
     const box = $('#gSavedBox'), list = $('#gSavedList');
     if (!box) return;
     const rows = vaultRows();
-    box.hidden = !rows.length;
+    const confirming = $('#gConfirmBox') && !$('#gConfirmBox').hidden;
+    box.hidden = !rows.length || (confirming && rows.length < 2);
     const on = String(activeEmail || '').toLowerCase();
     if (list) {
       list.innerHTML = rows.map((x) => {
@@ -2857,12 +2861,12 @@ const REVIEWS = [];
       return false;
     }
     fillLogin(row.email, row.password);
-    paintSavedAccounts(row.email);
     const who = $('#gConfirmWho'), mail = $('#gConfirmMail');
     if (who) who.textContent = (row.name && String(row.name).trim()) || row.email;
     if (mail) mail.textContent = maskMail(row.email);
     setLoginMode('confirm');
-    guestMsg('', 'Conta encontrada neste telemóvel. Confirme para entrar.');
+    paintSavedAccounts(row.email);
+    guestMsg('', '');
     return true;
   }
   function showManualLogin(keepEmail) {
@@ -3028,19 +3032,24 @@ const REVIEWS = [];
   }
   function paintAccountUi() {
     const on = !!(guest && guest.id);
+    const saved = lastSavedRow();
     const who = on ? (accountName() || guest.email || 'Cliente') : tr('acc.none');
     const mail = on ? (guest.email || '') : '';
     const chip = $('#accChip');
     const chipN = $('#accChipName');
     if (chip) {
-      chip.hidden = !on;
+      chip.hidden = !(on || saved);
       chip.classList.toggle('on', on);
-      chip.setAttribute('aria-label', on ? tr('acc.open') : tr('nav.account'));
+      chip.setAttribute('aria-label', on ? tr('acc.open') : tr('acc.in'));
     }
-    if (chipN) chipN.textContent = on ? firstNameOf() : tr('nav.account');
+    if (chipN) {
+      chipN.textContent = on
+        ? firstNameOf()
+        : (saved && saved.name ? String(saved.name).split(' ')[0] : tr('acc.in'));
+    }
     const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-    setTxt('#mAccWho', on ? tr('acc.hello', { n: firstNameOf() }) : tr('acc.title'));
-    setTxt('#mAccMail', on ? mail : tr('acc.none'));
+    setTxt('#mAccWho', on ? tr('acc.hello', { n: firstNameOf() }) : (saved && saved.name ? saved.name : tr('acc.title')));
+    setTxt('#mAccMail', on ? mail : (saved ? maskMail(saved.email) : tr('acc.none')));
     setTxt('#accDlgWho', on ? who : tr('acc.title'));
     setTxt('#accDlgMail', mail);
     const none = $('#accDlgNone');
@@ -3057,7 +3066,6 @@ const REVIEWS = [];
   }
   async function logoutGuest() {
     pendingGuestFn = null;
-    clearPending();
     try { if (sb) await sb.auth.signOut(); } catch (e) { /* */ }
     guest = null;
     if (guestPulse) { clearInterval(guestPulse); guestPulse = 0; }
@@ -3066,21 +3074,26 @@ const REVIEWS = [];
     paintAccountBox();
     paintAccountUi();
     try { $('#accDlg')?.close(); } catch (e) { /* */ }
-    try { $('#guestDlg')?.close(); } catch (e) { /* */ }
     try { $('#histDlg')?.close(); } catch (e) { /* */ }
     try { setMenu(false); } catch (e) { /* */ }
-    say(tr('acc.gone'), 'ok');
+    if (!offerSavedLogin(true)) say(tr('acc.gone'), 'ok');
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-acc]');
     if (!b) return;
     const a = b.dataset.acc;
-    if (a === 'open') { e.preventDefault(); openAccount(); }
+    if (a === 'open') {
+      e.preventDefault();
+      if (guest && guest.id) openAccount();
+      else if (lastSavedRow()) offerSavedLogin(true);
+      else openGuestAuth('up');
+    }
     if (a === 'out') { e.preventDefault(); logoutGuest(); }
     if (a === 'in') {
       e.preventDefault();
       try { $('#accDlg')?.close(); } catch (err) { /* */ }
-      openGuestAuth('in');
+      if (lastSavedRow()) offerSavedLogin(true);
+      else openGuestAuth('in');
     }
   });
   paintAccountUi();
@@ -3160,8 +3173,27 @@ const REVIEWS = [];
   let guestIntentKind = 'cart';
   function guestWhyCopy(kind) {
     const k = kind || guestIntentKind || 'cart';
-    const key = k === 'add' ? 'acc.needAdd' : k === 'call' ? 'acc.needCall' : 'acc.needCart';
+    const key = k === 'add' ? 'acc.needAdd' : k === 'call' ? 'acc.needCall' : k === 'saved' ? 'acc.savedWhy' : 'acc.needCart';
     try { return tr(key); } catch (e) { return 'Para pedir ou chamar o garçom, crie conta ou entre.'; }
+  }
+  function lastSavedRow() {
+    return vaultRows()[0] || null;
+  }
+  function offerSavedLogin(force) {
+    if (guest && guest.id) return false;
+    const row = lastSavedRow();
+    if (!row || !row.password || !emailOk(row.email)) return false;
+    if (!force) {
+      try { if (sessionStorage.getItem('aq.savedOffer') === '1') return false; } catch (e) { /* */ }
+    }
+    try { sessionStorage.setItem('aq.savedOffer', '1'); } catch (e) { /* */ }
+    setGuestIntent('saved');
+    openGuestAuth('in');
+    applySavedAccount(row.email);
+    guestMsg('', '');
+    if (force) say(tr('acc.goneSaved'), 'ok');
+    else say(tr('acc.savedToast'));
+    return true;
   }
   function setGuestIntent(kind) {
     guestIntentKind = kind || 'cart';
@@ -3258,7 +3290,7 @@ const REVIEWS = [];
     guestMsg('', 'A criar a sua conta…');
     try {
       writePending({ email, password: pass, name, phone });
-      if (wantKeep('#gKeepUp')) rememberOnPhone(email, pass, name, phone);
+      rememberOnPhone(email, pass, name, phone);
       const { data, error } = await sb.auth.signUp({
         email, password: pass,
         options: { data: { name, phone }, emailRedirectTo: guestRedirect() }
@@ -3282,8 +3314,7 @@ const REVIEWS = [];
         guestMsg('ok', 'Conta criada. Confirme o e-mail; depois entram os dados já guardados neste telemóvel.');
         return;
       }
-      if (wantKeep('#gKeepUp')) rememberOnPhone(email, pass, name, phone);
-      else clearPending();
+      rememberOnPhone(email, pass, name, phone);
       guestMsg('ok', 'Conta criada e ligada. Bem-vindo, ' + guest.name.split(' ')[0] + '.');
       setTimeout(() => wrapGuestDone(), 350);
     } catch (err) {
@@ -6479,7 +6510,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops109').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops110').catch(function () {});
   });
 }
 </script>
