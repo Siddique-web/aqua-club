@@ -1577,8 +1577,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
         <span class="story-orb">
           <span class="story-ring" aria-hidden="true"></span>
           <picture>
-            <source type="image/webp" srcset="assets/story-01.webp">
-            <img class="story-thumb" src="assets/story-01.jpg" alt="" width="96" height="96" decoding="async">
+            <source type="image/webp" srcset="assets/story-exec.webp">
+            <img class="story-thumb" src="assets/story-exec.jpg" alt="" width="96" height="96" decoding="async">
           </picture>
           <span class="story-plus" title="Ver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></span>
         </span>
@@ -1808,8 +1808,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
     <div class="story-bar" id="storyBars" aria-hidden="true"></div>
     <button class="story-x" type="button" id="storyClose" data-i18n-aria="dlg.close">✕</button>
     <picture>
-      <source type="image/webp" srcset="assets/story-01.webp">
-      <img id="storyImg" src="assets/story-01.jpg" alt="Menu executivo — quarta-feira">
+      <source type="image/webp" srcset="assets/story-exec.webp">
+      <img id="storyImg" src="assets/story-exec.jpg" alt="Menu executivo — terça-feira">
     </picture>
     <button class="story-nav prev" type="button" id="storyPrev" data-i18n-aria="dlg.prev"> </button>
     <button class="story-nav next" type="button" id="storyNext" data-i18n-aria="dlg.next"> </button>
@@ -2155,7 +2155,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops108"></script>
+<script src="i18n.js?v=ops109"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -6294,10 +6294,10 @@ const REVIEWS = [];
     const img = $('#storyImg'), bars = $('#storyBars'), hint = $('#storyHint');
     if (!btn || !dlg || !img || !bars) return;
     const STORIES = [
-      { img: 'assets/story-01.jpg', t: 'Menu executivo — quarta-feira', ar: 576 / 1024 },
-      { img: 'assets/story-02.jpg', t: 'Aniversários no Aqua Club', ar: 765 / 1024 },
-      { img: 'assets/story-03.jpg', t: 'Mesa no interior', ar: 770 / 1024 },
-      { img: 'assets/story-04.jpg', t: 'Festas e grupos no Aqua Club', ar: 810 / 1024 }
+      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 },
+      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 },
+      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 },
+      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 }
     ];
     STORIES.forEach((s) => { const pre = new Image(); pre.src = pickSrc(s.img); });
     bars.innerHTML = STORIES.map(() => '<i></i>').join('');
@@ -6306,7 +6306,7 @@ const REVIEWS = [];
     const thumb = btn.querySelector('.story-thumb');
     if (thumb) setImg(thumb, STORIES[0].img);
     const day = () => new Date().toISOString().slice(0, 10);
-    if (store.get('aq.story') === day()) btn.classList.add('seen');
+    if (store.get('aq.story.tues') === day()) btn.classList.add('seen');
     let paused = false, cur = 0, timer = 0, started = 0, left = 12000;
     function clearTimer() { clearTimeout(timer); timer = 0; }
     function arm(ms) {
@@ -6371,7 +6371,7 @@ const REVIEWS = [];
     function openStory() {
       dlg.showModal();
       show(0);
-      store.set('aq.story', day());
+      store.set('aq.story.tues', day());
       btn.classList.add('seen');
     }
     btn.addEventListener('click', openStory);
@@ -6479,7 +6479,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops108').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops109').catch(function () {});
   });
 }
 </script>
