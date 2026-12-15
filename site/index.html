@@ -2156,7 +2156,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops110"></script>
+<script src="i18n.js?v=ops111"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -6325,9 +6325,6 @@ const REVIEWS = [];
     const img = $('#storyImg'), bars = $('#storyBars'), hint = $('#storyHint');
     if (!btn || !dlg || !img || !bars) return;
     const STORIES = [
-      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 },
-      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 },
-      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 },
       { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 }
     ];
     STORIES.forEach((s) => { const pre = new Image(); pre.src = pickSrc(s.img); });
@@ -6510,7 +6507,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops110').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops111').catch(function () {});
   });
 }
 </script>
