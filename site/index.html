@@ -2156,7 +2156,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops111"></script>
+<script src="i18n.js?v=ops112"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -3064,8 +3064,16 @@ const REVIEWS = [];
     const dlg = $('#accDlg');
     if (dlg && !dlg.open) dlg.showModal();
   }
+  function releaseHoldsFor(userId) {
+    if (!userId) return;
+    let all = {};
+    try { all = JSON.parse(store.get(HOLD_KEY) || '{}'); } catch (e) { all = {}; }
+    Object.keys(all).forEach((k) => { if (all[k] && all[k].userId === userId) delete all[k]; });
+    try { store.set(HOLD_KEY, JSON.stringify(all)); } catch (e) { /* */ }
+  }
   async function logoutGuest() {
     pendingGuestFn = null;
+    releaseHoldsFor(guest && guest.id);
     try { if (sb) await sb.auth.signOut(); } catch (e) { /* */ }
     guest = null;
     if (guestPulse) { clearInterval(guestPulse); guestPulse = 0; }
@@ -3120,9 +3128,123 @@ const REVIEWS = [];
     }
   }
   let guestPulse = 0;
+  const HOLD_KEY = 'aq.tableHolds';
+  const HOLD_MS = 4 * 60 * 1000;
+  let holdCh = null;
+  try { holdCh = new BroadcastChannel('aq-table-hold'); } catch (e) { holdCh = null; }
+  function dineTableN() {
+    if (place && place.kind && place.kind !== 'dine') return 0;
+    const n = parseInt(String((place && (place.tableNumber || place.mesa)) || ''), 10);
+    return n >= 1 && n <= MAX_TABLE ? n : 0;
+  }
+  function visitStillOpen(o) {
+    if (!o) return false;
+    const st = String(o.status || '');
+    const pay = String(o.pay || o.payment_status || '');
+    if (st === 'cancelled') return false;
+    if ((st === 'delivered' || st === 'completed') && pay === 'paid') return false;
+    return true;
+  }
+  function holdOwner(n) {
+    try {
+      const all = JSON.parse(store.get(HOLD_KEY) || '{}');
+      const row = all[String(n)];
+      if (!row || !row.userId) return null;
+      if (Date.now() - (Number(row.at) || 0) > HOLD_MS) return null;
+      return row;
+    } catch (e) { return null; }
+  }
+  function writeHold(n, userId, name) {
+    let all = {};
+    try { all = JSON.parse(store.get(HOLD_KEY) || '{}'); } catch (e) { all = {}; }
+    all[String(n)] = { userId, name: name || '', at: Date.now() };
+    try { store.set(HOLD_KEY, JSON.stringify(all)); } catch (e) { /* */ }
+    try { if (holdCh) holdCh.postMessage({ n, userId, name, at: Date.now() }); } catch (e) { /* */ }
+  }
+  if (holdCh) {
+    holdCh.onmessage = (ev) => {
+      const m = ev && ev.data;
+      if (!m || !m.n || !m.userId) return;
+      let all = {};
+      try { all = JSON.parse(store.get(HOLD_KEY) || '{}'); } catch (e) { all = {}; }
+      all[String(m.n)] = { userId: m.userId, name: m.name || '', at: m.at || Date.now() };
+      try { store.set(HOLD_KEY, JSON.stringify(all)); } catch (e) { /* */ }
+    };
+  }
+  function tableBusyLocal(n) {
+    const me = guest && guest.id;
+    const hold = holdOwner(n);
+    if (hold && hold.userId && me && hold.userId !== me) return true;
+    const mine = (o) => {
+      const uid = o.customer_user_id || o.userId;
+      if (me && uid) return uid === me;
+      return false;
+    };
+    const bus = (window.AquaBus && AquaBus.read && AquaBus.read()) || {};
+    const orders = [].concat(typeof history !== 'undefined' && history ? history : [], bus.orders || []);
+    for (let i = 0; i < orders.length; i++) {
+      const o = orders[i];
+      const tn = parseInt(String(o.table_number || o.table || o.table_code || '').replace(/\D/g, ''), 10);
+      if (tn !== n || !visitStillOpen(o)) continue;
+      if (o.customer_user_id && me && o.customer_user_id !== me) return true;
+      if (!mine(o) && (o.customer_user_id || o.userId)) return true;
+    }
+    const calls = bus.calls || [];
+    for (let i = 0; i < calls.length; i++) {
+      const c = calls[i];
+      const tn = parseInt(String(c.table_number || c.table_code || '').replace(/\D/g, ''), 10);
+      const st = String(c.status || '');
+      if (tn !== n || ['cancelled', 'completed', 'closed'].includes(st)) continue;
+      if (['pending', 'accepted', 'sent'].indexOf(st) < 0) continue;
+      if (c.customer_user_id && me && c.customer_user_id !== me) return true;
+    }
+    return false;
+  }
+  function mesaBusyText(n) {
+    return tr('place.busy', { m: n });
+  }
+  function isMesaOcupadaErr(e) {
+    return /MESA_OCUPADA|ocupada/i.test(String((e && (e.message || e.error_description)) || e || ''));
+  }
+  async function occupyTable(n) {
+    n = parseInt(n, 10);
+    if (!(n >= 1 && n <= MAX_TABLE)) return { ok: true };
+    if (guest && guest.id && tableBusyLocal(n)) return { ok: false, msg: mesaBusyText(n) };
+    try { await initBackend(); } catch (e) { /* */ }
+    if (sb && guest && guest.id) {
+      try {
+        const { data, error } = await sb.rpc('claim_table', { p_table: n });
+        if (!error) {
+          if (data === false) return { ok: false, msg: mesaBusyText(n) };
+          writeHold(n, guest.id, accountName());
+          return { ok: true };
+        }
+        if (isMesaOcupadaErr(error)) return { ok: false, msg: mesaBusyText(n) };
+      } catch (e) {
+        if (isMesaOcupadaErr(e)) return { ok: false, msg: mesaBusyText(n) };
+      }
+      try {
+        const { data } = await sb.from('waiter_calls').select('table_code,status,customer_user_id').in('status', ['pending', 'accepted']);
+        const hit = (data || []).some((c) => {
+          const tn = parseInt(String(c.table_code || '').replace(/\D/g, ''), 10);
+          return tn === n && c.customer_user_id && guest.id && c.customer_user_id !== guest.id;
+        });
+        if (hit) return { ok: false, msg: mesaBusyText(n) };
+      } catch (e) { /* */ }
+    }
+    if (tableBusyLocal(n)) return { ok: false, msg: mesaBusyText(n) };
+    if (guest && guest.id) writeHold(n, guest.id, accountName());
+    return { ok: true };
+  }
   async function beatGuest() {
     if (document.hidden || !sb || !guest || !guest.id) return;
-    try { await sb.rpc('heartbeat'); } catch (e) { /* */ }
+    const n = dineTableN();
+    try {
+      const r = await sb.rpc('heartbeat', n ? { p_table: n } : {});
+      if (r && r.error) await sb.rpc('heartbeat');
+    } catch (e) {
+      try { await sb.rpc('heartbeat'); } catch (e2) { /* */ }
+    }
   }
   function startGuestPulse() {
     beatGuest();
@@ -3406,7 +3528,10 @@ const REVIEWS = [];
         if (sid && window.AquaBus) AquaBus.patchCall(localId, { serverId: sid });
         return sid || localId;
       }
-    } catch (e) { throw e; }
+    } catch (e) {
+      if (isMesaOcupadaErr(e)) throw new Error(mesaBusyText(Number.isFinite(n) ? n : 0));
+      throw e;
+    }
     return localId;
   }
   async function apiCancelCall(id) {
@@ -3494,7 +3619,10 @@ const REVIEWS = [];
         const r2 = await sb.from('orders').insert(slim);
         error = r2.error;
       }
-      if (error) throw error;
+      if (error) {
+        if (isMesaOcupadaErr(error)) throw new Error(mesaBusyText(parseInt(String(o.table || '').replace(/\D/g, ''), 10) || 0));
+        throw error;
+      }
       return;
     }
     try {
@@ -4008,7 +4136,7 @@ const REVIEWS = [];
       msg.textContent = err && err.code === 1 ? tr('place.geoDenied') : tr('place.geoFail');
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 });
   });
-  $('#placeGo').addEventListener('click', () => {
+  $('#placeGo').addEventListener('click', async () => {
     const err = $('#placeErr');
     if (!place.kind) { err.textContent = tr('place.needKind'); return; }
     if (place.kind === 'dine') {
@@ -4018,6 +4146,8 @@ const REVIEWS = [];
       if (!place.zone) { err.textContent = tr('place.needZone'); return; }
       if (!(place.tableNumber >= 1)) { err.textContent = tr('place.needZone'); return; }
       if (!placeReady(place)) { err.textContent = tr('place.needZone'); return; }
+      const hold = await occupyTable(place.tableNumber);
+      if (!hold.ok) { err.textContent = hold.msg; say(hold.msg, 'err'); return; }
     } else if (place.take === 'delivery') {
       place.bairro = ($('#placeBairro') && $('#placeBairro').value.trim()) || place.bairro || '';
       place.address = ($('#placeAddr') && $('#placeAddr').value.trim()) || place.address || '';
@@ -4969,6 +5099,10 @@ const REVIEWS = [];
     if (name.length < 2) { msg.textContent = tr('cart.needName'); say(tr('cart.needName'), 'err'); return; }
     if (!phone) { msg.textContent = tr('cart.needPhone'); say(tr('cart.needPhone'), 'err'); return; }
     if (!$('#custTerms').checked) { msg.textContent = tr('cart.needTerms'); say(tr('cart.needTerms'), 'err'); $('#custTerms').scrollIntoView({ block: 'nearest' }); return; }
+    if (place.kind === 'dine') {
+      const hold = await occupyTable(place.tableNumber);
+      if (!hold.ok) { msg.textContent = hold.msg; say(hold.msg, 'err'); return; }
+    }
     const waGroupOpt = Boolean($('#custWaGroup') && $('#custWaGroup').checked);
     const btn = $('#sendOrder'); btn.disabled = true; msg.textContent = tr('cart.sending');
     say('A enviar o pedido…');
@@ -4996,7 +5130,11 @@ const REVIEWS = [];
       status: 'review', pay: 'unpaid', method: '', ref: ''
     };
     o.nConta = o.nPedido = nextConta(o);
-    try { await apiOrder(o); } catch (e) { msg.textContent = tr('cart.fail', { e: e.message || e }); say(tr('cart.fail', { e: e.message || e }), 'err'); btn.disabled = false; return; }
+    try { await apiOrder(o); } catch (e) {
+      const busy = isMesaOcupadaErr(e);
+      const text = busy ? mesaBusyText(place.tableNumber) : tr('cart.fail', { e: e.message || e });
+      msg.textContent = text; say(text, 'err'); btn.disabled = false; return;
+    }
     if (window.AquaOS && AquaOS.joinOrder && o.code) AquaOS.joinOrder(o.code);
     cust = { name, phone, waGroup: waGroupOpt }; store.set('aq.cust', JSON.stringify(cust));
     history.push(o); saveHist(); clearCart(); msg.textContent = '';
@@ -5968,6 +6106,13 @@ const REVIEWS = [];
     if (place.tableNumber) {
       table = String(place.tableNumber);
       const sel = $('#callTable'); if (sel) sel.value = table;
+      const hold = await occupyTable(place.tableNumber);
+      if (!hold.ok) {
+        if (msg) msg.textContent = hold.msg;
+        say(hold.msg, 'err');
+        showCallStep(1);
+        return false;
+      }
     }
     const code = callCode();
     if (!code) { if (msg) msg.textContent = tr('call.needPlace'); showCallStep(1); return false; }
@@ -6507,7 +6652,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops111').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops112').catch(function () {});
   });
 }
 </script>
