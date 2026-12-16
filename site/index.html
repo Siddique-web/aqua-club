@@ -1408,8 +1408,67 @@ html.dlg-open .fabs,html.dlg-open .pn,html.dlg-open .menu-scrub{visibility:hidde
 .reveal.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}.story-ring{animation:none}}
 html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bub,html.aq-pause .mtrack,html.aq-pause .tag .dot,html.aq-pause .cv em,html.aq-pause .fab.cart.live,html.aq-pause .fab.call.pending{animation-play-state:paused!important}
+/* ===== Bilheteira ===== */
+#bilheteira{padding:2.2rem 0 6.5rem;background:linear-gradient(#fff,#F4FBFF)}
+#bilheteira .wrap{max-width:920px}
+.tk-head{display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.1rem}
+.tk-head h2{margin:0;font:900 clamp(1.6rem,5vw,2.4rem)/.95 var(--fh);letter-spacing:-.03em;color:#E11D48;text-transform:uppercase}
+.tk-head p{margin:.35rem 0 0;color:var(--muted);max-width:36rem}
+.tk-head small{font:800 .75rem var(--fh);letter-spacing:.06em;text-transform:uppercase;color:#0069A8}
+.tk-stage{display:grid;grid-template-columns:1fr 1.28fr 1fr;gap:.55rem;align-items:center;min-height:22rem}
+.tk-card{position:relative;border:0;padding:0;background:transparent;border-radius:18px;overflow:hidden;cursor:pointer;box-shadow:0 18px 36px -22px rgba(0,0,0,.55)}
+.tk-card img{display:block;width:100%;height:100%;object-fit:cover;aspect-ratio:3/4;background:#111}
+.tk-card.is-side{opacity:.55;filter:saturate(.7);transform:scale(.92)}
+.tk-card.is-cur{z-index:1;transform:scale(1.04)}
+.tk-on{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.7rem .8rem;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff}
+.tk-on small{font:800 .72rem var(--fh)}
+.tk-on b{background:#E11D48;color:#fff;padding:.38rem .7rem;border-radius:999px;font:800 .72rem var(--fh);letter-spacing:.04em;text-transform:uppercase}
+.tk-info{margin:1.1rem 0 0;display:grid;gap:.25rem;justify-items:center;text-align:center}
+.tk-kicker{margin:0;font:800 .72rem var(--fh);letter-spacing:.16em;text-transform:uppercase;color:#E11D48}
+.tk-info h3{margin:0;font:900 clamp(1.4rem,4vw,2rem)/1.05 var(--fh)}
+.tk-meta{margin:0;color:var(--muted)}
+.tk-buy{margin-top:.55rem}
+.tk-nav{display:flex;align-items:center;justify-content:center;gap:.8rem;margin-top:1rem}
+.tk-nav button{width:44px;height:44px;border-radius:50%;border:2px solid #111;background:#fff;cursor:pointer;font:800 1.1rem/1 var(--fh)}
+#tkDots{display:flex;gap:.35rem}
+#tkDots b{width:22px;height:5px;border-radius:99px;background:#d5dbe0;display:block}
+#tkDots b.on{background:#E11D48;width:34px}
+.tk-mine-box{margin-top:1.6rem;display:grid;gap:.7rem}
+.tk-mine-box h3{margin:0;font:800 .9rem var(--fh);letter-spacing:.08em;text-transform:uppercase;color:#0069A8}
+.tk-mine{display:flex;justify-content:space-between;gap:.8rem;align-items:center;background:#fff;border:2px solid var(--cyan-line);border-radius:18px;padding:.9rem 1rem}
+.tk-mine b{display:block;font:800 .95rem var(--fh)}
+.tk-mine small,.tk-mine span{display:block;color:var(--muted);font-size:.82rem}
+.tk-mine.approved{border-color:#16a34a}
+.tk-mine.declared{border-color:#EAB308}
+.tk-dlg{max-width:min(34rem,calc(100vw - 1.2rem));width:100%;border:0;border-radius:24px;padding:0;background:#fff;z-index:200}
+.tk-dlg::backdrop{background:rgba(4,20,36,.55)}
+.tk-dlg-in{padding:1.15rem 1.2rem 1.3rem;display:grid;gap:.85rem}
+.tk-dlg h3{margin:0;font:900 1.25rem/1.15 var(--fh)}
+.tk-lock{display:grid;gap:.45rem;background:#F4FBFF;border:1.5px solid var(--cyan-line);border-radius:16px;padding:.8rem}
+.tk-lock label{display:grid;gap:.15rem;font:800 .68rem var(--fh);letter-spacing:.06em;text-transform:uppercase;color:#0069A8}
+.tk-lock input{border:0;background:transparent;font:700 .95rem var(--fb);color:#111}
+.tk-cats{display:grid;gap:.55rem}
+.tk-cat{display:flex;justify-content:space-between;gap:.7rem;align-items:center;border:1.5px solid var(--cyan-line);border-radius:16px;padding:.7rem .8rem}
+.tk-cat b{display:block;font:800 .92rem var(--fh)}
+.tk-cat small{color:var(--muted)}
+.tk-step{display:flex;align-items:center;gap:.35rem}
+.tk-step button{width:36px;height:36px;border-radius:50%;border:2px solid #111;background:var(--yellow);font:800 1.1rem/1 var(--fh);cursor:pointer}
+.tk-sum{display:flex;justify-content:space-between;align-items:baseline;font:800 1rem var(--fh)}
+.tk-sum b{font-size:1.35rem;color:#E11D48}
+.tk-xtras{display:flex;flex-wrap:wrap;gap:.35rem}
+.tk-xtras span{background:#E6F6FF;color:#0069A8;border-radius:999px;padding:.28rem .65rem;font:800 .68rem var(--fh)}
+.tk-wal{display:grid;grid-template-columns:auto 1fr auto;gap:.65rem;align-items:center;border:2px solid var(--cyan-line);border-radius:16px;padding:.75rem;cursor:pointer}
+.tk-wal.on{border-color:var(--cyan);background:#F4FBFF}
+.tk-wal b{display:block}
+.tk-wal em{font-style:normal;font:900 1.15rem var(--fh);letter-spacing:.04em}
+.tk-payhint{margin:0;color:var(--muted);font-size:.9rem}
+#tkQr img{width:min(100%,280px);margin:0 auto;display:block;border-radius:12px}
+@media(max-width:700px){
+  .tk-stage{grid-template-columns:.42fr 1.4fr .42fr}
+  .tk-card.is-side img{aspect-ratio:3/5}
+}
 </style>
-<link rel="stylesheet" href="garcom.css?v=ops90">
+<link rel="stylesheet" href="garcom.css?v=ops114">
 </head>
 <body>
 <a class="skip" href="#conteudo" data-i18n="skip">Saltar para o conteúdo</a>
@@ -1492,6 +1551,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
       <ul>
         <li><a href="#inicio" data-i18n="nav.home">Início</a></li>
         <li><a href="#menu" data-i18n="nav.menu">Menu</a></li>
+        <li><a href="#bilheteira" data-i18n="nav.tickets">Bilhetes</a></li>
         <li><a href="#espacos" data-i18n="nav.spaces">Espaços</a></li>
         <li><a href="#horarios" data-i18n="nav.hours">Horários</a></li>
         <li><a href="#contactos" data-i18n="nav.contact">Contacto</a></li>
@@ -1559,6 +1619,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
     <ul>
       <li><a href="#inicio"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span data-i18n="nav.home">Início</span></a></li>
       <li><a href="#menu"><svg class="ico ico-fill" aria-hidden="true"><use href="#i-apps"/></svg><span data-i18n="nav.menu">Menu</span></a></li>
+      <li><a href="#bilheteira"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><span data-i18n="nav.tickets">Bilhetes</span></a></li>
       <li><a href="#espacos"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg><span data-i18n="nav.spaces">Espaços</span></a></li>
       <li><a href="#horarios"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg><span data-i18n="nav.hours">Horários</span></a></li>
       <li><a href="#contactos"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg><span data-i18n="nav.contact">Contacto</span></a></li>
@@ -1674,6 +1735,27 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   <div class="wb-in"><div class="mrow"><div class="mtrack slow"><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/piscina.webp" alt=""></span>Piscina</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/piscina-guarda-sois.webp" alt=""></span>Guarda-sóis</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/kids.webp" alt=""></span>Aqua Kids</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/parque-jogos.webp" alt=""></span>Parque e jogos</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/zona-jogos.webp" alt=""></span>Zona de jogos</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/bar.webp" alt=""></span>Bar &amp; esplanada</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/bar-balcao.webp" alt=""></span>Balcão do bar</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/prato-mousse.webp" alt=""></span>Sobremesas</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/prato-petiscos-d1.webp" alt=""></span>Petiscos</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/salao.webp" alt=""></span>Salão</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/salao-mesa.webp" alt=""></span>Mesas e arte</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/panorama.webp" alt=""></span>Espaço exterior</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/hero-aerea.webp" alt=""></span>Vista aérea</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/restaurante.webp" alt=""></span>Restaurante</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/piscina.webp" alt=""></span>Piscina</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/piscina-guarda-sois.webp" alt=""></span>Guarda-sóis</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/kids.webp" alt=""></span>Aqua Kids</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/parque-jogos.webp" alt=""></span>Parque e jogos</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/zona-jogos.webp" alt=""></span>Zona de jogos</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/bar.webp" alt=""></span>Bar &amp; esplanada</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/bar-balcao.webp" alt=""></span>Balcão do bar</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/prato-mousse.webp" alt=""></span>Sobremesas</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/prato-petiscos-d1.webp" alt=""></span>Petiscos</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/salao.webp" alt=""></span>Salão</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/salao-mesa.webp" alt=""></span>Mesas e arte</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/panorama.webp" alt=""></span>Espaço exterior</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/hero-aerea.webp" alt=""></span>Vista aérea</span><span class="pill"><span class="pi"><img loading="lazy" decoding="async" src="assets/restaurante.webp" alt=""></span>Restaurante</span></div></div></div>
   <div class="wv bot"><i class="w w1 wvh"></i><i class="w w2 wvh"></i><i class="w w3 wvh"></i></div>
 </div>
+
+<!-- BILHETEIRA -->
+<section class="band" id="bilheteira" aria-labelledby="tk-t">
+  <div class="wrap">
+    <div class="tk-head">
+      <div>
+        <h2 id="tk-t" data-i18n="tix.title">Bilhetes à venda</h2>
+        <p data-i18n="tix.lead">Os cartazes passam sozinhos. Escolha Natal ou Réveillon, indique as idades e pague por M-Pesa ou e-Mola. O QR só fica pronto depois do administrador confirmar o pagamento.</p>
+      </div>
+      <small>2 eventos · Dezembro 2026</small>
+    </div>
+    <div class="tk-stage" id="tkStage"></div>
+    <div class="tk-info" id="tkInfo"></div>
+    <div class="tk-nav">
+      <button type="button" data-tk-n="-1" aria-label="Anterior">‹</button>
+      <div id="tkDots"></div>
+      <button type="button" data-tk-n="1" aria-label="Seguinte">›</button>
+    </div>
+    <div class="tk-mine-box" id="tkMine" hidden></div>
+  </div>
+</section>
 
 <!-- ESPAÇOS -->
 <section class="band" id="espacos" aria-labelledby="esp-t"><div class="wrap">
@@ -1799,7 +1881,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
         <a href="https://wa.me/258879501491" data-social="whatsapp" aria-label="WhatsApp" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg></a>
       </div>
     </div>
-    <nav class="reveal" style="--d:100ms" data-i18n-aria="foot.links"><h2 data-i18n="foot.links">Links rápidos</h2><ul><li><a href="#inicio" data-i18n="nav.home">Início</a></li><li><a href="#espacos" data-i18n="nav.spaces">Espaços</a></li><li><a href="#menu" data-i18n="nav.menu">Menu</a></li><li><a href="#experiencias" data-i18n="nav.experiences">Experiências</a></li><li><a href="#bilhetes" data-i18n="nav.booking">Reservas</a></li><li><a href="legal.html" data-i18n="foot.legal">Termos e privacidade</a></li></ul></nav>
+    <nav class="reveal" style="--d:100ms" data-i18n-aria="foot.links"><h2 data-i18n="foot.links">Links rápidos</h2><ul><li><a href="#inicio" data-i18n="nav.home">Início</a></li><li><a href="#espacos" data-i18n="nav.spaces">Espaços</a></li><li><a href="#menu" data-i18n="nav.menu">Menu</a></li><li><a href="#bilheteira" data-i18n="nav.tickets">Bilhetes</a></li><li><a href="#experiencias" data-i18n="nav.experiences">Experiências</a></li><li><a href="#bilhetes" data-i18n="nav.booking">Reservas</a></li><li><a href="legal.html" data-i18n="foot.legal">Termos e privacidade</a></li></ul></nav>
     <div class="legal-ids reveal" style="--d:160ms">
       <b>Aqua Club — Complexo Aquático</b>
       <span>NUIT 400788103</span>
@@ -2191,7 +2273,46 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops113"></script>
+<dialog class="tk-dlg" id="tkDlg" aria-labelledby="tkDlgEv">
+  <div class="tk-dlg-in">
+    <div>
+      <h3 id="tkDlgEv">Bilhete</h3>
+      <p class="tk-meta" id="tkDlgWhen"></p>
+      <div class="tk-xtras" id="tkExtras"></div>
+    </div>
+    <div class="tk-lock">
+      <p class="tk-meta" style="margin:0">Dados da conta — não se alteram (são os do cadastro).</p>
+      <label>Nome<input id="tkName" readonly tabindex="-1"></label>
+      <label>Telemóvel<input id="tkPhone" readonly tabindex="-1"></label>
+      <label>E-mail<input id="tkEmail" readonly tabindex="-1"></label>
+    </div>
+    <div data-tk-step="qty">
+      <p class="tk-meta">Quantas pessoas em cada idade? O total calcula-se sozinho.</p>
+      <div class="tk-cats" id="tkCats"></div>
+      <div class="tk-sum"><span id="tkPeople">Nenhuma pessoa</span><b id="tkTotal">0 MT</b></div>
+      <button class="btn btn-cyan btn-block" type="button" id="tkToPay" data-tk-to="pay">Continuar para pagar</button>
+      <button class="btn btn-line btn-block" type="button" onclick="document.getElementById('tkDlg').close()">Cancelar</button>
+    </div>
+    <div data-tk-step="pay" hidden>
+      <div id="tkWallets"></div>
+      <button class="btn btn-dark btn-block" type="button" id="tkPaid">Já fiz o pagamento</button>
+      <button class="btn btn-line btn-block" type="button" data-tk-to="qty">Voltar às pessoas</button>
+    </div>
+    <div data-tk-step="wait" hidden>
+      <p><b>Obrigado.</b> O administrador vai confirmar se o valor chegou. O seu código:</p>
+      <p style="font:900 1.4rem var(--fh);letter-spacing:.08em" id="tkWaitCode">—</p>
+      <p class="tk-meta">Quando estiver validado, esta página mostra o botão para descarregar o QR e o PDF. Pode fechar e voltar mais tarde — os bilhetes ficam na sua conta.</p>
+      <button class="btn btn-cyan btn-block" type="button" onclick="document.getElementById('tkDlg').close()">Entendi</button>
+    </div>
+    <div data-tk-step="ready" hidden>
+      <p><b>Pagamento confirmado.</b> Guarde o QR no telemóvel e mostre-o à entrada.</p>
+      <div id="tkQr"></div>
+      <button class="btn btn-line btn-block" type="button" onclick="document.getElementById('tkDlg').close()">Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="i18n.js?v=ops114"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -3051,6 +3172,7 @@ const REVIEWS = [];
       row = q.data;
       if (!row) row = await upsertCustomerRow(user);
       guest = { id: user.id, name: (row && row.name) || '', email: user.email, phone: (row && row.phone) || '' };
+      try { if (window.AquaBoxOffice && AquaBoxOffice.loadMine) AquaBoxOffice.loadMine(); } catch (e) { /* */ }
       if (guest.name) cust.name = guest.name;
       if (guest.phone) cust.phone = normPhone(guest.phone) || guest.phone;
       store.set('aq.cust', JSON.stringify(cust));
@@ -3371,7 +3493,7 @@ const REVIEWS = [];
   let guestIntentKind = 'cart';
   function guestWhyCopy(kind) {
     const k = kind || guestIntentKind || 'cart';
-    const key = k === 'add' ? 'acc.needAdd' : k === 'call' ? 'acc.needCall' : k === 'saved' ? 'acc.savedWhy' : 'acc.needCart';
+    const key = k === 'add' ? 'acc.needAdd' : k === 'call' ? 'acc.needCall' : k === 'ticket' ? 'acc.needTicket' : k === 'saved' ? 'acc.savedWhy' : 'acc.needCart';
     try { return tr(key); } catch (e) { return 'Para pedir ou chamar o garçom, crie conta ou entre.'; }
   }
   function lastSavedRow() {
@@ -6448,6 +6570,10 @@ const REVIEWS = [];
     wallW = innerWidth;
     rebuildWall();
   });
+  window.AquaBox = {
+    afterGuest, guest: () => guest, accountName, accountPhone, say,
+    sb: () => sb, initBackend
+  };
   fillTables(); setNotes(); renderMenu(); renderCart(); renderHist(); updateFabs(); initBackend(); startPolling();
   syncMenuAsidePin();
   addEventListener('resize', syncMenuAsidePin);
@@ -6747,12 +6873,13 @@ const REVIEWS = [];
 })();
 </script>
 <script src="os-config.js?v=ops87"></script>
-<script src="garcom.js?v=ops94"></script>
+<script src="tickets.js?v=ops114"></script>
+<script src="garcom.js?v=ops114"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops113').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops114').catch(function () {});
   });
 }
 </script>

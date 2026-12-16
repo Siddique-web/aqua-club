@@ -251,6 +251,15 @@
         };
       },
       setStaff: (id, active, role) => rpc('admin_set_staff', { p_id: id, p_active: active, p_role: role }),
+      async listTickets() {
+        const c = await need();
+        const { data, error } = await c.from('tickets').select('*').order('created_at', { ascending: false }).limit(200);
+        if (error) throw fail(error);
+        return data || [];
+      },
+      approveTicket: (id) => rpc('approve_ticket', { p_id: id }),
+      rejectTicket: (id) => rpc('reject_ticket', { p_id: id }),
+      scanTicket: (token) => rpc('scan_ticket', { p_token: token }),
       async listOrders() {
         const c = await need();
         const cols = 'id,code,status,payment_status,payment_method,payment_ref,total_mzn,created_at,customer_name,customer_phone,table_code,fulfillment,take,address,place_label,lat,lng,note,wa_group,driver_ok,client_ok,received_ok,delivery_fee,lines';
@@ -434,6 +443,10 @@
         t.active = !!active; t.role = role; write(d); return true;
       },
       subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb); },
+      listTickets: async () => { try { return JSON.parse(store.get('aq.tickets.desk') || '[]'); } catch (e) { return []; } },
+      approveTicket: async () => { throw new Error('Validar bilhetes só na nuvem (Supabase).'); },
+      rejectTicket: async () => { throw new Error('Recusar bilhetes só na nuvem.'); },
+      scanTicket: async () => { throw new Error('Scan de QR só na nuvem.'); },
       /* só demo */
       async simulateCall() {
         const T = siteTables(), t = T[Math.floor(Math.random() * T.length)], rs = Object.keys(REASONS), r = rs[Math.floor(Math.random() * rs.length)];
@@ -567,7 +580,11 @@
         if (t.user_id === me.user_id && (!active || role !== 'admin')) throw new Error('Não pode retirar o seu próprio acesso de administrador.');
         t.active = !!active; t.role = role === 'admin' ? 'admin' : 'waiter'; writeRoster(d); ping(); return true;
       },
-      subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb); }
+      subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb); },
+      listTickets: async () => { try { return JSON.parse(store.get('aq.tickets.desk') || '[]'); } catch (e) { return []; } },
+      approveTicket: async () => { throw new Error('Validar bilhetes só na nuvem (Supabase).'); },
+      rejectTicket: async () => { throw new Error('Recusar bilhetes só na nuvem.'); },
+      scanTicket: async () => { throw new Error('Scan de QR só na nuvem.'); }
     };
     return api;
   }
@@ -621,7 +638,9 @@
     shield: '<path d="M12 3 4.5 6v5.5c0 4.4 3.1 8 7.5 9.5 4.4-1.5 7.5-5.1 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.2 10"/>',
     phone: '<path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>',
     mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
-    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>'
+    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+    ticket: '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 12h17M8 9.2h3M8 14.8h6"/>',
+    scan: '<path d="M7 4H4v3M17 4h3v3M4 17v3h3M20 17v3h-3"/><rect x="8" y="8" width="8" height="8" rx="1.2"/>'
   };
   const ic = (n, c) => '<svg class="gi' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';
   const stars = (n) => n == null ? '' : '<span class="stars" role="img" aria-label="' + n + ' de 5">' + '★'.repeat(n) + '<span class="off">' + '★'.repeat(5 - n) + '</span></span>';
@@ -635,7 +654,7 @@
   const S = { open: false, view: 'boot', authTab: 'in', tab: 'orders', me: null, calls: [], mine: null, mineAt: 0, team: null,
     period: 7, hper: 7, zone: 'all', of: emptyOf(), cf: emptyCf(), msg: '', msgType: '', unsub: null, pollT: 0, tickT: 0, lastPend: null, pendingN: 0, soundOn: store.get('aq.gp.sound') !== '0', recovery: false,
     osDesk: null, osStaff: store.get('aq.os.staff') || '', osMsg: '', osN: 0, osPoll: 0, livePoll: 0, liveCalls: [], lastLive: null,
-    heard: new Set(), alertCalls: false, alertOrders: false,
+    heard: new Set(), alertCalls: false, alertOrders: false, tickets: [], tixErr: '', scanHit: null,
     paintHold: 0, paintQueued: false, paintT: 0, tabHtml: '', tabQuiet: false, acting: false, lastActKey: '', lastActAt: 0 };
   const mt = (n) => Number(n || 0).toLocaleString('pt-PT') + ' MT';
   function vatParts(gross) {
@@ -1279,10 +1298,11 @@
   function staffTabs() {
     if (S.me && S.me.role === 'admin') return [
       ['dash', 'Painel', 'home'], ['orders', 'Pedidos', 'card'], ['tables', 'Mesas', 'list'], ['calls', 'Chamados', 'bell'],
+      ['tickets', 'Bilhetes', 'ticket'], ['scan', 'Scan QR', 'scan'],
       ['team', 'Equipa', 'users'], ['people', 'Pessoas', 'users'], ['stats', 'Relatórios', 'chart'], ['profile', 'Casa', 'user']
     ];
     return [
-      ['dash', 'Painel', 'home'], ['orders', 'Pedidos', 'card'], ['calls', 'Chamados', 'bell'],
+      ['dash', 'Painel', 'home'], ['orders', 'Pedidos', 'card'], ['calls', 'Chamados', 'bell'], ['scan', 'Scan QR', 'scan'],
       ['hist', 'Histórico', 'list'], ['stats', 'Relatórios', 'chart'], ['profile', 'Perfil', 'user']
     ];
   }
@@ -1294,6 +1314,10 @@
   function tabBadge(id) {
     if (id === 'calls') return '<span class="n" id="tabN"' + (S.pendingN ? '' : ' hidden') + '>' + S.pendingN + '</span>';
     if (id === 'orders') return '<span class="n" id="tabNOrd"' + (S.osN ? '' : ' hidden') + '>' + S.osN + '</span>';
+    if (id === 'tickets') {
+      const n = (S.tickets || []).filter((t) => t.status === 'declared').length;
+      return n ? '<span class="n">' + n + '</span>' : '';
+    }
     return '';
   }
   function appFrame() {
@@ -1307,7 +1331,8 @@
   async function enterTab(t) {
     const admin = !!(S.me && S.me.role === 'admin');
     if (t === 'admin') t = 'dash';
-    if ((t === 'team' || t === 'member' || t === 'people' || t === 'tables') && !admin) t = 'dash';
+    if ((t === 'team' || t === 'member' || t === 'people' || t === 'tables' || t === 'tickets') && !admin) t = (t === 'tickets' ? 'scan' : 'dash');
+    stopTicketScan();
     S.tab = t; if (S.view !== 'app') { syncNav(); return; }
     $$('.gp-tab, .gp-side-btn', root).forEach((b) => { const on = tabSelected(b.dataset.t); b.setAttribute('aria-selected', String(on)); if (on && b.scrollIntoView) { try { b.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* */ } } }); syncNav();
     const c = $('#gpc'); if (!c) return;
@@ -1316,6 +1341,7 @@
       if (['hist', 'stats', 'profile', 'dash', 'member'].includes(t) && (!S.mine || Date.now() - S.mineAt > 15000)) { if (!S.mine) c.innerHTML = loadingHTML; await loadMine(); }
       if (admin && (t === 'team' || t === 'dash' || t === 'member' || t === 'stats')) { c.innerHTML = loadingHTML; await loadTeam(); }
       if (admin && t === 'people') { c.innerHTML = loadingHTML; await loadPeople(); }
+      if (t === 'tickets' || t === 'scan') { c.innerHTML = loadingHTML; await loadTickets(); }
     } catch (e) { toast(esc(e.message), 'alert', 'err'); if (!S.mine) S.mine = []; }
     if (S.tab === t) { S.tabHtml = ''; S.tabQuiet = false; renderTab(true); }
   }
@@ -1375,7 +1401,7 @@
   }
   function renderTab(force) {
     const c = $('#gpc'); if (!c || S.view !== 'app') return;
-    const f = { orders: tabOrders, calls: tabCalls, hist: tabHist, stats: tabStats, profile: tabProfile, team: tabTeam, dash: tabDash, member: tabMember, people: tabPeople, tables: tabTables }[S.tab] || tabOrders;
+    const f = { orders: tabOrders, calls: tabCalls, hist: tabHist, stats: tabStats, profile: tabProfile, team: tabTeam, dash: tabDash, member: tabMember, people: tabPeople, tables: tabTables, tickets: tabTickets, scan: tabScan }[S.tab] || tabOrders;
     const sc = $('#gpScroll'), y = sc ? sc.scrollTop : 0;
     const html = f();
     if (!force && html === S.tabHtml) {
@@ -1390,6 +1416,103 @@
     S.tabQuiet = true;
     tick();
     $$('.gp-tab, .gp-side-btn', root).forEach((b) => b.setAttribute('aria-selected', String(tabSelected(b.dataset.t))));
+  }
+
+  /* ====================================================================== BILHETES */
+  let scanLoop = 0, scanStream = null;
+  async function loadTickets() {
+    S.tixErr = '';
+    try {
+      const be = backend();
+      S.tickets = (be && be.listTickets) ? (await be.listTickets()) : [];
+    } catch (e) {
+      S.tickets = [];
+      S.tixErr = e.message || 'Não foi possível ler os bilhetes.';
+    }
+  }
+  function stopTicketScan() {
+    scanLoop = 0;
+    if (scanStream) {
+      try { scanStream.getTracks().forEach((t) => t.stop()); } catch (e) { /* */ }
+      scanStream = null;
+    }
+    const v = root && $('#tkCam', root);
+    if (v) v.srcObject = null;
+  }
+  function tixPeople(t) {
+    return Number(t.qty_adulto || 0) + Number(t.qty_ate16 || 0) + Number(t.qty_ate6 || 0);
+  }
+  function tixCard(t) {
+    const st = t.status === 'declared' ? 'A aguardar dinheiro' : t.status === 'approved' ? 'QR libertado' : t.status === 'used' ? 'Já usado na entrada' : 'Recusado';
+    const acts = t.status === 'declared'
+      ? '<div class="gp-quick"><button class="gb ok" type="button" data-act="tixok" data-id="' + esc(t.id) + '">Validar pagamento</button><button class="gb bad" type="button" data-act="tixno" data-id="' + esc(t.id) + '">Recusar</button></div>'
+      : '';
+    return '<article class="gp-card">' +
+      '<h3>' + esc(t.event_title || t.event_id) + '</h3>' +
+      '<p class="gp-muted">' + esc(t.code) + ' · ' + esc(st) + '</p>' +
+      '<p><b>' + esc(t.customer_name) + '</b><br>' + esc(t.customer_phone || '') + (t.customer_email ? '<br>' + esc(t.customer_email) : '') + '</p>' +
+      '<p>Adultos 17+: <b>' + Number(t.qty_adulto || 0) + '</b> · 7–16 anos: <b>' + Number(t.qty_ate16 || 0) + '</b> · 0–6 anos: <b>' + Number(t.qty_ate6 || 0) + '</b><br>' +
+      tixPeople(t) + ' pessoa(s) · <b>' + mt(t.total_mzn) + '</b> · ' + (t.payment_method === 'emola' ? 'e-Mola' : 'M-Pesa') + '</p>' +
+      '<p>Direccionar para: <b>' + esc(t.event_place || 'Recepção Aqua Club') + '</b></p>' +
+      acts + '</article>';
+  }
+  function tabTickets() {
+    const wait = (S.tickets || []).filter((t) => t.status === 'declared');
+    const rest = (S.tickets || []).filter((t) => t.status !== 'declared');
+    return '<div class="gp-card"><h3>Validar bilhetes</h3><p class="gp-muted">Confirme se o valor chegou a João César — M-Pesa 85 278 2254 ou e-Mola 87 978 2782. Ao validar, o cliente pode descarregar o QR e o PDF.</p>' +
+      (S.tixErr ? '<p class="gp-muted">' + esc(S.tixErr) + ' Corra <b>schema_v16_bilhetes.sql</b> no Supabase.</p>' : '') +
+      '</div><div class="gp-sec"><span>A aguardar</span><span class="n">' + wait.length + '</span></div>' +
+      (wait.length ? wait.map(tixCard).join('') : '<div class="gp-card gp-empty">' + ic('ticket') + '<b>Nenhum pagamento por validar</b></div>') +
+      (rest.length ? '<div class="gp-sec"><span>Já tratados</span></div>' + rest.slice(0, 40).map(tixCard).join('') : '');
+  }
+  function tabScan() {
+    const h = S.scanHit;
+    const hit = h ? tixCard(h) + '<p class="gp-card" style="background:#E6F6FF;border-color:#00A8FF"><b>Sítio certo:</b> ' + esc(h.event_place || 'Recepção') + '<br>Mostre o caminho e não volte a usar este QR.</p>' : '';
+    return '<div class="gp-card"><h3>Scan do QR</h3><p class="gp-muted">Aponte a câmara ao QR do cliente. Também pode colar o código (AQ-…).</p>' +
+      '<video id="tkCam" playsinline muted style="width:100%;border-radius:16px;background:#000;max-height:280px"></video>' +
+      '<div class="gp-quick" style="margin-top:.7rem"><button class="gb" type="button" data-act="scanstart">Abrir câmara</button>' +
+      '<button class="gb line" type="button" data-act="scanstop">Parar</button></div>' +
+      '<form class="gp-form" data-form="tixscan" style="margin-top:.8rem"><label>Código ou texto do QR<input name="token" autocomplete="off" placeholder="AQ-…"></label>' +
+      '<button class="gb block" type="submit">Validar código</button></form></div>' + hit;
+  }
+  async function runScan(raw) {
+    const be = backend();
+    if (!be || !be.scanTicket) throw new Error('Scan só na nuvem.');
+    const row = await be.scanTicket(String(raw || '').trim());
+    S.scanHit = Array.isArray(row) ? row[0] : row;
+    toast('QR válido — direccione o cliente.', 'check', 'ok');
+    await loadTickets();
+    renderTab(true);
+  }
+  async function startTicketScan() {
+    stopTicketScan();
+    const v = $('#tkCam', root);
+    if (!v) return;
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      v.srcObject = scanStream;
+      await v.play();
+      scanLoop = Date.now();
+      const loop = async () => {
+        if (!scanLoop) return;
+        if ('BarcodeDetector' in window) {
+          try {
+            if (!S._qrDet) S._qrDet = new BarcodeDetector({ formats: ['qr_code'] });
+            const codes = await S._qrDet.detect(v);
+            if (codes && codes[0] && codes[0].rawValue) {
+              const val = codes[0].rawValue;
+              stopTicketScan();
+              try { await runScan(val); } catch (e) { toast(e.message || 'QR inválido', 'alert', 'err'); }
+              return;
+            }
+          } catch (e) { /* */ }
+        }
+        setTimeout(loop, 450);
+      };
+      loop();
+    } catch (e) {
+      toast('Câmara indisponível. Cole o código abaixo.', 'alert', 'err');
+    }
   }
 
   /* ====================================================================== DASHBOARD ADMIN */
@@ -2401,6 +2524,25 @@
       }
       return;
     }
+    if (a === 'tixok') {
+      try {
+        await backend().approveTicket(b.dataset.id);
+        toast('Pagamento validado. O cliente já pode descarregar o QR.', 'check', 'ok');
+        await loadTickets(); renderTab(true);
+      } catch (x) { toast(x.message || 'Não foi possível validar.', 'alert', 'err'); }
+      return;
+    }
+    if (a === 'tixno') {
+      if (!confirm('Recusar este bilhete? O cliente não recebe QR.')) return;
+      try {
+        await backend().rejectTicket(b.dataset.id);
+        toast('Bilhete recusado.', 'check', 'ok');
+        await loadTickets(); renderTab(true);
+      } catch (x) { toast(x.message || 'Não foi possível recusar.', 'alert', 'err'); }
+      return;
+    }
+    if (a === 'scanstart') { startTicketScan(); return; }
+    if (a === 'scanstop') { stopTicketScan(); return; }
     if (a === 'tab') return enterTab(b.dataset.t);
     if (a === 'memberview') { S.viewMember = b.dataset.id; return enterTab('member'); }
     if (a === 'pdf') {
@@ -2453,6 +2595,10 @@
   async function onSubmit(e) {
     e.preventDefault(); const f = e.target, kind = f.dataset.form, be = backend(), v = Object.fromEntries(new FormData(f).entries());
     if (!kind) return;
+    if (kind === 'tixscan') {
+      try { await runScan(v.token); } catch (x) { say(f, x.message || 'QR inválido', 'err'); }
+      return;
+    }
     if (kind === 'ofilter' || kind === 'cfilter') { applyNamedFilter(f); renderTab(true); return; }
     if (!be && kind !== 'osadmin') return;
     say(f, '');
