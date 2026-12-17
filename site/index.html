@@ -1651,8 +1651,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
         <span class="story-orb">
           <span class="story-ring" aria-hidden="true"></span>
           <picture>
-            <source type="image/webp" srcset="assets/story-exec.webp">
-            <img class="story-thumb" src="assets/story-exec.jpg" alt="" width="96" height="96" decoding="async">
+            <source type="image/webp" srcset="assets/story-exec.webp?v=ops116">
+            <img class="story-thumb" src="assets/story-exec.jpg?v=ops116" alt="" width="96" height="96" decoding="async">
           </picture>
           <span class="story-plus" title="Ver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></span>
         </span>
@@ -1903,8 +1903,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
     <div class="story-bar" id="storyBars" aria-hidden="true"></div>
     <button class="story-x" type="button" id="storyClose" data-i18n-aria="dlg.close">✕</button>
     <picture>
-      <source type="image/webp" srcset="assets/story-exec.webp">
-      <img id="storyImg" src="assets/story-exec.jpg" alt="Menu executivo — terça-feira">
+      <source type="image/webp" srcset="assets/story-exec.webp?v=ops116">
+      <img id="storyImg" src="assets/story-exec.jpg?v=ops116" alt="Menu executivo — quinta-feira">
     </picture>
     <button class="story-nav prev" type="button" id="storyPrev" data-i18n-aria="dlg.prev"> </button>
     <button class="story-nav next" type="button" id="storyNext" data-i18n-aria="dlg.next"> </button>
@@ -6704,7 +6704,7 @@ const REVIEWS = [];
     const img = $('#storyImg'), bars = $('#storyBars'), hint = $('#storyHint');
     if (!btn || !dlg || !img || !bars) return;
     const STORIES = [
-      { img: 'assets/story-exec.jpg', t: 'Menu executivo — terça-feira', ar: 576 / 1024 }
+      { img: 'assets/story-exec.jpg', t: 'Menu executivo — quinta-feira', ar: 576 / 1024 }
     ];
     STORIES.forEach((s) => { const pre = new Image(); pre.src = pickSrc(s.img); });
     bars.innerHTML = STORIES.map(() => '<i></i>').join('');
@@ -6887,7 +6887,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops115').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops116').catch(function () {});
   });
 }
 </script>
