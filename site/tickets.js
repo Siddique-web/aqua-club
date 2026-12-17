@@ -6,16 +6,16 @@
     {
       id: 'natal-2026',
       kicker: 'Véspera de Natal',
-      title: 'Uma noite mágica para toda a família',
+      title: 'Betty Rainha ao vivo, com banda',
       when: '24 de dezembro de 2026 · 18h',
       dateShort: '24 Dez',
       time: '18:00',
       place: 'Recinto Aqua Club — Palmeiras 2 (véspera de Natal em família)',
       poster: 'assets/ticket-natal',
       from: 600,
-      note: 'Não inclui bebida. Pai Natal, duendes, jogos e fotos.',
+      note: 'Não inclui bebida. DJ, teatro infantil e saxofonista.',
       dress: '',
-      extras: ['Pai Natal', 'Duendes animadores', 'Jogos e brincadeiras', 'Atividades infantis', 'Fotos com o Pai Natal']
+      extras: ['Betty Rainha com banda', 'DJ', 'Teatro infantil', 'Saxofonista', 'Pai Natal', 'Duendes animadores', 'Jogos e brincadeiras', 'Fotos com o Pai Natal']
     },
     {
       id: 'reveillon-2026',

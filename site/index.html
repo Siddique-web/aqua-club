@@ -91,7 +91,7 @@
 <!-- Google Search Console: depois de criar a propriedade https://www.aquaclub.co.mz, cole aqui:
 <meta name="google-site-verification" content="CÓDIGO">
 -->
-<link rel="preload" as="image" href="assets/slide-01.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/slide-ad-natal.webp" type="image/webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://prsjpbbvqhqdggsdnzog.supabase.co" crossorigin>
@@ -1190,6 +1190,9 @@ html.dlg-open .fabs,html.dlg-open .pn,html.dlg-open .menu-scrub{visibility:hidde
 .cfi-media{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#0a2233}
 .cfi-fill{display:none}
 .cfi-photo{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center center}
+.cfi.ad .cfi-photo{object-fit:contain;object-position:center center;background:#140c08}
+.cfi.ad .cf-cap{padding:1.15rem .9rem .55rem;background:linear-gradient(0deg,rgba(4,24,40,.78) 0%,transparent 88%)}
+.cfi.ad .cf-q{-webkit-line-clamp:1}
 .cfi::after{content:"";position:absolute;inset:0 auto auto 0;width:100%;height:100%;background:rgb(0 18 32 / calc(var(--ad) * .22));pointer-events:none;transition:background .6s}
 .cf-cap{position:absolute;left:0;right:0;bottom:0;z-index:2;display:grid;gap:.18rem;padding:2.2rem .9rem .7rem;color:#fff;background:linear-gradient(0deg,rgba(4,24,40,.92) 0%,rgba(4,24,40,.55) 55%,transparent);transition:opacity .5s}
 .cf-row{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem}
@@ -1468,7 +1471,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   .tk-card.is-side img{aspect-ratio:3/5}
 }
 </style>
-<link rel="stylesheet" href="garcom.css?v=ops114">
+<link rel="stylesheet" href="garcom.css?v=ops115">
 </head>
 <body>
 <a class="skip" href="#conteudo" data-i18n="skip">Saltar para o conteúdo</a>
@@ -2312,7 +2315,7 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
   </div>
 </dialog>
 
-<script src="i18n.js?v=ops114"></script>
+<script src="i18n.js?v=ops115"></script>
 <script>
 /* ===== LIGAÇÃO AO SISTEMA DE PEDIDOS (opcional) =====
    Deixe vazio para o modo demonstração (a resposta do garçom é simulada).
@@ -2552,6 +2555,8 @@ const REVIEWS = [];
 
   /* galeria 3D do topo */
   const SL = [
+    { img: 'assets/slide-ad-natal.jpg', cat: 'lazer gastro', t: 'Véspera de Natal — Betty Rainha', tag: 'Evento', q: 'Ao vivo, 24 de dezembro às 18h. Bilhetes à venda.', m: 'Toque para reservar · Adulto 2500 MT', pos: '50% 50%', href: '#bilheteira', ad: true },
+    { img: 'assets/slide-ad-reveillon.jpg', cat: 'lazer gastro', t: 'Réveillon — Nilza Tembo & Maestros', tag: 'Evento', q: '31 de dezembro ao vivo. Dress code white & gold.', m: 'Toque para reservar · Adulto 2500 MT', pos: '50% 50%', href: '#bilheteira', ad: true },
     { img: 'assets/slide-01.jpg', cat: 'lazer espaco', t: 'Piscina do Aqua Club', tag: 'Visão geral', q: 'A piscina, os jogos de água e o edifício ao sol.', m: 'Zona: Piscina · Aberto 7 dias por semana', pos: '50% 50%' },
     { img: 'assets/slide-02.jpg', cat: 'gastro', t: 'Bar do Aqua Club', tag: 'Bar', q: 'Copos, vinhos e cocktails no balcão do bar.', m: 'Zona: Bar · Pedido pela mesa', pos: '50% 50%' },
     { img: 'assets/slide-03.jpg', cat: 'lazer espaco', t: 'Piscina e restaurante', tag: 'Visão geral', q: 'A água da piscina com o salão ao fundo.', m: 'Zona: Piscina · Aberto 7 dias por semana', pos: '50% 50%' },
@@ -2582,7 +2587,7 @@ const REVIEWS = [];
   }
   applySlideLang();
   const items = SL.map((s, i) => {
-    const el = document.createElement('article'); el.className = 'cfi out';
+    const el = document.createElement('article'); el.className = 'cfi out' + (s.ad ? ' ad' : '');
     el.setAttribute('role', 'group'); el.setAttribute('aria-roledescription', 'slide'); el.setAttribute('aria-label', tr('hero.of', { a: i + 1, b: SL.length, t: s.t }));
     el.innerHTML = `<div class="cfi-media"><img class="cfi-photo" alt="${safe(s.t)}" decoding="async" width="1200" height="900"></div>
       <div class="cf-top"><button class="cfb" type="button" data-act="play" aria-label="${safe(tr('hero.pause'))}"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg></button></div>
@@ -2593,7 +2598,10 @@ const REVIEWS = [];
       if (b) { if (b.dataset.act === 'play') toggle(); return; }
       const d = Number(el.style.getPropertyValue('--d'));
       if (d) { go(cur + d); return; }
-      if (e.target.closest('.cfi-media')) openLb();
+      if (e.target.closest('.cfi-media')) {
+        if (s.href) { location.hash = s.href; return; }
+        openLb();
+      }
     });
     cf.appendChild(el); return el;
   });
@@ -6873,13 +6881,13 @@ const REVIEWS = [];
 })();
 </script>
 <script src="os-config.js?v=ops87"></script>
-<script src="tickets.js?v=ops114"></script>
-<script src="garcom.js?v=ops114"></script>
+<script src="tickets.js?v=ops115"></script>
+<script src="garcom.js?v=ops115"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops114').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops115').catch(function () {});
   });
 }
 </script>
