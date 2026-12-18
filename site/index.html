@@ -321,7 +321,7 @@ html[lang^="zh"] .display,html[lang^="zh"] .nav a,html[lang^="zh"] .btn,html[lan
 .story-copy small{color:var(--muted);font:600 .82rem var(--fb);line-height:1.3;max-width:16rem}
 .story-btn.seen .story-ring{animation:none;background:#7EC8E3}
 @keyframes storyspin{to{transform:rotate(1turn)}}
-.story-dlg{--story-ar:0.5625;border:0;padding:0;width:min(96vw,calc(94dvh * var(--story-ar)));height:min(94dvh,calc(96vw / var(--story-ar)));max-width:96vw;max-height:94dvh;aspect-ratio:var(--story-ar);margin:auto;background:#041828;color:#fff;border-radius:22px;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}
+.story-dlg{--story-ar:0.5615;border:0;padding:0;width:min(96vw,calc(94dvh * var(--story-ar)));height:min(94dvh,calc(96vw / var(--story-ar)));max-width:96vw;max-height:94dvh;aspect-ratio:var(--story-ar);margin:auto;background:#041828;color:#fff;border-radius:22px;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}
 .story-dlg::backdrop{background:rgba(0,8,18,.82)}
 .story-stage{position:relative;flex:1 1 auto;width:100%;min-height:0;height:100%;display:grid;place-items:center;background:#041828;cursor:pointer;user-select:none}
 .story-stage picture{display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;background:#041828;overflow:hidden}
@@ -1651,8 +1651,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
         <span class="story-orb">
           <span class="story-ring" aria-hidden="true"></span>
           <picture>
-            <source type="image/webp" srcset="assets/story-exec.webp?v=ops116">
-            <img class="story-thumb" src="assets/story-exec.jpg?v=ops116" alt="" width="96" height="96" decoding="async">
+            <source type="image/webp" srcset="assets/story-exec.webp?v=ops117">
+            <img class="story-thumb" src="assets/story-exec.jpg?v=ops117" alt="" width="96" height="96" decoding="async">
           </picture>
           <span class="story-plus" title="Ver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></span>
         </span>
@@ -1903,8 +1903,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
     <div class="story-bar" id="storyBars" aria-hidden="true"></div>
     <button class="story-x" type="button" id="storyClose" data-i18n-aria="dlg.close">✕</button>
     <picture>
-      <source type="image/webp" srcset="assets/story-exec.webp?v=ops116">
-      <img id="storyImg" src="assets/story-exec.jpg?v=ops116" alt="Menu executivo — quinta-feira">
+      <source type="image/webp" srcset="assets/story-exec.webp?v=ops117">
+      <img id="storyImg" src="assets/story-exec.jpg?v=ops117" alt="Menu executivo — sexta-feira">
     </picture>
     <button class="story-nav prev" type="button" id="storyPrev" data-i18n-aria="dlg.prev"> </button>
     <button class="story-nav next" type="button" id="storyNext" data-i18n-aria="dlg.next"> </button>
@@ -6704,7 +6704,7 @@ const REVIEWS = [];
     const img = $('#storyImg'), bars = $('#storyBars'), hint = $('#storyHint');
     if (!btn || !dlg || !img || !bars) return;
     const STORIES = [
-      { img: 'assets/story-exec.jpg', t: 'Menu executivo — quinta-feira', ar: 576 / 1024 }
+      { img: 'assets/story-exec.jpg', t: 'Menu executivo — sexta-feira', ar: 575 / 1024 }
     ];
     STORIES.forEach((s) => { const pre = new Image(); pre.src = pickSrc(s.img); });
     bars.innerHTML = STORIES.map(() => '<i></i>').join('');
@@ -6887,7 +6887,7 @@ const REVIEWS = [];
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops116').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops117').catch(function () {});
   });
 }
 </script>
