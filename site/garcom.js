@@ -178,7 +178,9 @@
         if (nine.length < 8) throw new Error('Indique o telemóvel da ficha (9 dígitos).');
         const pw = String(code || '');
         if (pw.length < 8) throw new Error('A palavra-passe precisa de pelo menos 8 caracteres.');
-        const emails = [nine + '@staff.aquaclub.mz', nine + '@aquaclub.co.mz'];
+        let mapped = '';
+        try { mapped = await rpc('staff_auth_email', { p_phone: phone }); } catch (e) { mapped = ''; }
+        const emails = [mapped, nine + '@staff.aquaclub.mz', nine + '@aquaclub.co.mz'].filter(Boolean);
         let last = null;
         for (const email of emails) {
           try { await api.signIn(email, pw); return; } catch (e) { last = e; }
@@ -651,7 +653,7 @@
   /* ====================================================================== ESTADO */
   const emptyOf = () => ({ q: '', from: '', to: '', hour: '', wday: '', cat: '', pay: '', kind: '', st: '', place: '' });
   const emptyCf = () => ({ q: '', from: '', to: '', hour: '', wday: '', reason: '', zone: 'all', st: '', waiter: '' });
-  const S = { open: false, view: 'boot', authTab: 'in', tab: 'orders', me: null, calls: [], mine: null, mineAt: 0, team: null,
+  const S = { open: false, view: 'boot', authTab: 'in', loginHow: store.get('aq.gp.loginHow') === 'email' ? 'email' : 'phone', tab: 'orders', me: null, calls: [], mine: null, mineAt: 0, team: null,
     period: 7, hper: 7, zone: 'all', of: emptyOf(), cf: emptyCf(), msg: '', msgType: '', unsub: null, pollT: 0, tickT: 0, lastPend: null, pendingN: 0, soundOn: store.get('aq.gp.sound') !== '0', recovery: false,
     osDesk: null, osStaff: store.get('aq.os.staff') || '', osMsg: '', osN: 0, osPoll: 0, livePoll: 0, liveCalls: [], lastLive: null,
     heard: new Set(), alertCalls: false, alertOrders: false, tickets: [], tixErr: '', scanHit: null,
@@ -1267,13 +1269,26 @@
     const desk = mode() === 'desk';
     const pw = (id, label, ac, min) => '<label>' + label + '<span class="gp-pw"><input id="' + id + '" name="' + id + '" type="password" autocomplete="' + ac + '" required minlength="' + (min || 8) + '" inputmode="' + (min === 4 ? 'numeric' : 'text') + '"><button type="button" data-act="pw" aria-label="Mostrar ou esconder a palavra-passe">' + ic('eye') + '</button></span></label>';
     if (desk || mode() === 'live') {
-      return '<div class="gp-auth"><div class="gp-hero"><div class="ico">' + ic('shield') + '</div><h2>Área da equipa</h2><p>Entre com o <b>telemóvel da ficha</b> e a palavra-passe da conta. Só o IT pode alterar senhas.</p></div>' +
-        '<div class="gp-card"><form class="gp-form" data-form="pin" novalidate>' +
-          '<label>Telemóvel<input name="phone" type="tel" inputmode="numeric" autocomplete="username" required placeholder="84 000 0000" maxlength="15"></label>' +
-          pw('pin', 'Palavra-passe', 'current-password', 8) +
-          '<button class="gb block" type="submit">Entrar</button>' +
-          '<p class="gp-muted" style="margin:0">Use o telemóvel da ficha e a palavra-passe que o IT lhe deu. Não use e-mail.</p>' +
-          '<p class="gp-msg ' + S.msgType + '" role="alert">' + esc(S.msg) + '</p></form></div></div>';
+      const mail = S.loginHow === 'email';
+      return '<div class="gp-auth"><div class="gp-hero"><div class="ico">' + ic('shield') + '</div><h2>Área da equipa</h2><p>Entre com o <b>e-mail</b> ou o <b>telemóvel da ficha</b> e a palavra-passe. Pedidos, chamados e bilhetes ficam nesta área.</p></div>' +
+        '<div class="gp-seg" role="tablist" aria-label="Como entrar">' +
+          '<button type="button" role="tab" data-act="loginhw" data-v="phone" aria-selected="' + (!mail) + '">Telemóvel</button>' +
+          '<button type="button" role="tab" data-act="loginhw" data-v="email" aria-selected="' + mail + '">E-mail</button>' +
+        '</div>' +
+        '<div class="gp-card">' + (mail
+          ? '<form class="gp-form" data-form="in" novalidate><label>E-mail<input name="email" id="gpEmail" type="email" autocomplete="username" required placeholder="gestoraquaclub@gmail.com"></label>' +
+            pw('password', 'Palavra-passe', 'current-password') +
+            '<button class="gb block" type="submit">Entrar</button>' +
+            '<button type="button" class="gp-link" data-act="forgot">Esqueci a palavra-passe</button>' +
+            '<p class="gp-muted" style="margin:0">Conta de gestão: e-mail da casa e a palavra-passe definida.</p>' +
+            '<p class="gp-msg ' + S.msgType + '" role="alert">' + esc(S.msg) + '</p></form>'
+          : '<form class="gp-form" data-form="pin" novalidate>' +
+            '<label>Telemóvel<input name="phone" type="tel" inputmode="numeric" autocomplete="username" required placeholder="84 000 0000" maxlength="15"></label>' +
+            pw('pin', 'Palavra-passe', 'current-password', 8) +
+            '<button class="gb block" type="submit">Entrar</button>' +
+            '<p class="gp-muted" style="margin:0">Use o telemóvel da ficha da equipa. A palavra-passe é a mesma do e-mail.</p>' +
+            '<p class="gp-msg ' + S.msgType + '" role="alert">' + esc(S.msg) + '</p></form>') +
+        '</div></div>';
     }
     return '<div class="gp-auth"><div class="gp-hero"><div class="ico">' + ic('user') + '</div><h2>Área do garçom</h2><p>Aceite chamados das mesas, acompanhe o seu desempenho e a sua equipa.</p></div>' +
       '<div class="gp-seg" role="tablist" aria-label="Entrar ou criar conta"><button type="button" role="tab" data-act="authtab" data-v="in" aria-selected="' + !up + '">Entrar</button><button type="button" role="tab" data-act="authtab" data-v="up" aria-selected="' + up + '">Criar conta</button></div>' +
@@ -2461,6 +2476,12 @@
     holdPaint(2200);
     if (a === 'close') return closePortal();
     if (a === 'authtab') { S.authTab = b.dataset.v; S.msg = ''; S.msgType = ''; S.view = 'auth'; return render(); }
+    if (a === 'loginhw') {
+      S.loginHow = b.dataset.v === 'email' ? 'email' : 'phone';
+      store.set('aq.gp.loginHow', S.loginHow);
+      S.msg = ''; S.msgType = '';
+      return render();
+    }
     if (a === 'pw') { const i = b.parentElement.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'fill') { S.authTab = 'in'; S.view = 'auth'; render(); return; }
     if (a === 'forgot') {
