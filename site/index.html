@@ -3351,7 +3351,7 @@ const REVIEWS = [];
       const o = orders[i];
       const tn = parseInt(String(o.table_number || o.table || o.table_code || '').replace(/\D/g, ''), 10);
       if (tn !== n || !visitStillOpen(o)) continue;
-      if (o.customer_user_id && me && o.customer_user_id !== me) return true;
+      if (o.customer_user_id && me && String(o.customer_user_id).toLowerCase() !== String(me).toLowerCase()) return true;
       if (!mine(o) && (o.customer_user_id || o.userId)) return true;
     }
     const calls = bus.calls || [];
@@ -3361,7 +3361,7 @@ const REVIEWS = [];
       const st = String(c.status || '');
       if (tn !== n || ['cancelled', 'completed', 'closed'].includes(st)) continue;
       if (['pending', 'accepted', 'sent'].indexOf(st) < 0) continue;
-      if (c.customer_user_id && me && c.customer_user_id !== me) return true;
+      if (c.customer_user_id && me && String(c.customer_user_id).toLowerCase() !== String(me).toLowerCase()) return true;
     }
     return false;
   }
@@ -3410,7 +3410,8 @@ const REVIEWS = [];
     try { if (banner && !banner.hidden) banner.scrollIntoView({ block: 'nearest' }); } catch (e) { /* */ }
   }
   function isMesaOcupadaErr(e) {
-    return /MESA_OCUPADA|ocupada/i.test(String((e && (e.message || e.error_description)) || e || ''));
+    const m = String((e && (e.message || e.error_description || e.code)) || e || '');
+    return /MESA_OCUPADA/i.test(m) || /mesa .{0,12}ocupada por outro/i.test(m);
   }
   async function occupyTable(n) {
     n = parseInt(n, 10);
@@ -3421,9 +3422,15 @@ const REVIEWS = [];
       try {
         const { data, error } = await sb.rpc('claim_table', { p_table: n });
         if (!error) {
-          if (data === false) return { ok: false, msg: mesaBusyText(n) };
-          writeHold(n, guest.id, accountName());
-          return { ok: true };
+          if (data === true) {
+            writeHold(n, guest.id, accountName());
+            return { ok: true };
+          }
+          if (data === false) {
+            let hasSess = false;
+            try { hasSess = !!(await sb.auth.getSession()).data?.session?.user; } catch (e) { /* */ }
+            if (hasSess) return { ok: false, msg: mesaBusyText(n) };
+          }
         }
         if (isMesaOcupadaErr(error)) return { ok: false, msg: mesaBusyText(n) };
       } catch (e) {
@@ -3433,7 +3440,7 @@ const REVIEWS = [];
         const { data } = await sb.from('waiter_calls').select('table_code,status,customer_user_id').in('status', ['pending', 'accepted']);
         const hit = (data || []).some((c) => {
           const tn = parseInt(String(c.table_code || '').replace(/\D/g, ''), 10);
-          return tn === n && c.customer_user_id && guest.id && c.customer_user_id !== guest.id;
+          return tn === n && c.customer_user_id && guest.id && String(c.customer_user_id).toLowerCase() !== String(guest.id).toLowerCase();
         });
         if (hit) return { ok: false, msg: mesaBusyText(n) };
       } catch (e) { /* */ }
@@ -3721,12 +3728,24 @@ const REVIEWS = [];
       customer_name: extra.name,
       customer_phone: extra.phone
     };
+    row.customer_user_id = guest.id;
     if (window.AquaBus) AquaBus.pushCall(row);
     try {
       try { await initBackend(); } catch (e) { /* */ }
+      if (sb && guest && guest.id) {
+        const { data, error } = await sb.rpc('create_call', {
+          p_table: String(code),
+          p_reason: reason,
+          p_note: extra.note || loc || null,
+          p_device: DEVICE || null
+        });
+        if (error) throw error;
+        if (data && window.AquaBus) AquaBus.patchCall(localId, { serverId: data, customer_user_id: guest.id });
+        return data || localId;
+      }
       if (callsLive() && AquaCalls.mode && AquaCalls.mode() === 'live') {
         const sid = await AquaCalls.createCall(String(code), reason, extra.note || loc, DEVICE);
-        if (sid && window.AquaBus) AquaBus.patchCall(localId, { serverId: sid });
+        if (sid && window.AquaBus) AquaBus.patchCall(localId, { serverId: sid, customer_user_id: guest.id });
         return sid || localId;
       }
       if (window.AquaOS && AquaOS.live && AquaOS.live()) {
@@ -6882,12 +6901,12 @@ const REVIEWS = [];
 </script>
 <script src="os-config.js?v=ops87"></script>
 <script src="tickets.js?v=ops115"></script>
-<script src="garcom.js?v=ops118"></script>
+<script src="garcom.js?v=ops120"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops118').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops120').catch(function () {});
   });
 }
 </script>

@@ -37,6 +37,15 @@
                   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* modo privado */ } },
                   del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
   const uuid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+  function isUuid(id) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || '')); }
+  function normReason(r) {
+    return ({ conta: 'request_bill', duvida: 'menu_question', pedido: 'new_order', urgente: 'urgent_other', waiter: 'urgent_other' }[r] || r || '');
+  }
+  function rpcOk(data) {
+    if (data === true || data === 'true' || data === 1) return true;
+    if (data && typeof data === 'object' && data.ok === true) return true;
+    return false;
+  }
 
   const REASONS = { request_bill: 'Pedir a conta', menu_question: 'Dúvida sobre o menu', new_order: 'Novo pedido / alterar pedido', urgent_other: 'Urgente / outro', conta: 'Pedir a conta', duvida: 'Dúvida sobre o menu', pedido: 'Novo pedido / alterar pedido', urgente: 'Urgente / outro' };
   const REASON_IC = { request_bill: 'card', menu_question: 'book', new_order: 'plus', urgent_other: 'alert', conta: 'card', duvida: 'book', pedido: 'plus', urgente: 'alert' };
@@ -225,9 +234,32 @@
         const { data, error } = await c.from('waiter_calls').select('*').eq('accepted_by_user', s.id).gte('created_at', iso(sinceMs)).order('created_at', { ascending: false }).limit(1000);
         if (error) throw fail(error); return (data || []).map(norm);
       },
-      acceptCall: (id) => rpc('accept_call', { p_id: id }),
-      completeCall: (id) => rpc('complete_call', { p_id: id }),
-      releaseCall: (id) => rpc('release_call', { p_id: id }),
+      async acceptCall(id) {
+        const pid = String(id || '').toLowerCase();
+        const data = await rpc('accept_call', { p_id: pid });
+        if (rpcOk(data)) return true;
+        if (data && data.ok === false && data.reason === 'taken') return false;
+        const c = await need();
+        const s = await api.session();
+        const me = await api.profile().catch(() => null);
+        const { data: row } = await c.from('waiter_calls').select('id,status,accepted_by_user').eq('id', pid).maybeSingle();
+        if (row && ['accepted', 'completed'].includes(row.status) && s && String(row.accepted_by_user || '') === String(s.id)) return true;
+        if (row && row.status === 'pending' && s) {
+          const patch = {
+            status: 'accepted',
+            accepted_by_user: s.id,
+            accepted_by_name: (me && me.name) || 'Equipa',
+            accepted_at: new Date().toISOString()
+          };
+          if (me && me.id) patch.accepted_by_id = me.id;
+          const { data: upd, error } = await c.from('waiter_calls').update(patch).eq('id', pid).eq('status', 'pending').select('id');
+          if (error) throw fail(error);
+          if (upd && upd.length) return true;
+        }
+        return false;
+      },
+      completeCall: (id) => rpc('complete_call', { p_id: String(id || '').toLowerCase() }).then(rpcOk),
+      releaseCall: (id) => rpc('release_call', { p_id: String(id || '').toLowerCase() }).then(rpcOk),
       /* admin */
       async team() {
         const c = await need(); const { data, error } = await c.from('staff').select('*').not('user_id', 'is', null).order('created_at', { ascending: true });
@@ -980,9 +1012,10 @@
     const numeric = /^\d+$/.test(String(sid));
     const loc = String(c.place || c.note || (Number(c.table_number) > 0 ? ('Mesa ' + c.table_number) : '') || 'Cliente');
     const zoneKey = Object.keys(ZONES).find((z) => z !== 'all' && loc.toLowerCase().indexOf(ZONES[z].toLowerCase()) >= 0) || 'all';
+    const cloud = isUuid(sid) ? String(sid).toLowerCase() : (isUuid(c.id) ? String(c.id).toLowerCase() : '');
     return {
-      id: numeric ? ('os-' + sid) : String(c.id),
-      osId: sid,
+      id: cloud || (numeric ? ('os-' + sid) : String(c.id)),
+      osId: cloud || sid,
       live: true,
       tableCode: loc,
       zone: zoneKey,
@@ -1053,7 +1086,6 @@
     (S.mine || []).forEach(touch);
     if (S.osDesk && S.osDesk.calls) S.osDesk.calls.forEach(touch);
   }
-  function isUuid(id) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || '')); }
   function cloudCallId(id) {
     const raw = bareCallId(id);
     if (isUuid(raw)) return raw.toLowerCase();
@@ -1062,20 +1094,36 @@
       const b = bareCallId(c.osId || c.serverId);
       return a === String(id) || a === raw || b === raw || callMergeKey(c) === callMergeKey({ id: raw, osId: raw });
     });
-    const cand = hit && bareCallId(hit.osId || hit.serverId || hit.id);
-    return isUuid(cand) ? cand.toLowerCase() : raw;
+    let cand = hit && [hit.osId, hit.serverId, hit.id].map(bareCallId).find(isUuid);
+    if (!cand) {
+      const probe = hit || (S.calls || []).find((c) => String(c.id) === String(id) || String(c.id) === raw);
+      const want = probe && openCallKey(probe);
+      if (want) {
+        const same = [].concat(S.calls || [], mergedCalls()).find((c) => openCallKey(c) === want && isUuid(realCallId(c)));
+        if (same) cand = realCallId(same);
+      }
+    }
+    return isUuid(cand) ? String(cand).toLowerCase() : raw;
   }
   async function persistCloudCall(id, action) {
-    const raw = cloudCallId(id);
+    let raw = cloudCallId(id);
     const be = backend();
     if (!be || !be.acceptCall) return true;
-    if (be.mode === 'live' && !isUuid(raw)) return false;
+    if (be.mode === 'live' && !isUuid(raw)) {
+      throw new Error('Este chamado ainda não está na nuvem. Actualize a página e tente de novo.');
+    }
+    const run = async () => {
+      if (action === 'accept') return rpcOk(await be.acceptCall(raw));
+      if (action === 'complete') return rpcOk(await be.completeCall(raw));
+      if (action === 'release') return rpcOk(await be.releaseCall(raw));
+      return true;
+    };
     try {
-      if (action === 'accept') return !!(await be.acceptCall(raw));
-      if (action === 'complete') return !!(await be.completeCall(raw));
-      if (action === 'release') return !!(await be.releaseCall(raw));
-    } catch (e) { return false; }
-    return true;
+      if (await run()) return true;
+    } catch (e) {
+      throw e;
+    }
+    return false;
   }
   async function finishStaffCall(id, action) {
     const osId = String(id).replace(/^os-/, '');
@@ -1544,8 +1592,19 @@
   function bareCallId(id) {
     return String(id || '').replace(/^os-/, '').replace(/^sb-/i, '');
   }
+  function openCallKey(c) {
+    if (!c) return '';
+    const st = c.status === 'closed' ? 'completed' : c.status;
+    if (!['pending', 'accepted', 'sent'].includes(st)) return '';
+    const n = parseInt(String(c.tableCode || c.table_number || c.table_code || c.place || c.note || '').replace(/\D/g, ''), 10);
+    const rs = normReason(c.reason);
+    if (!(n >= 1) || !rs) return '';
+    return 'open-' + n + '-' + rs;
+  }
   function callMergeKey(c) {
     if (!c) return '';
+    const open = openCallKey(c);
+    if (open) return open;
     const sid = bareCallId(c.osId || c.serverId);
     const id = bareCallId(c.id);
     if (isUuid(sid)) return 'sb-' + sid.toLowerCase();
@@ -1576,7 +1635,9 @@
       const key = callMergeKey(c);
       if (!key) return;
       const prev = cmap.get(key);
-      const rid = realCallId(c) || (prev && prev.id) || key;
+      const rid = [realCallId(c), prev && realCallId(prev), prev && prev.id, c && c.id]
+        .map((x) => bareCallId(x))
+        .find(isUuid) || realCallId(c) || (prev && prev.id) || key;
       const st = c.status === 'closed' ? 'completed' : c.status;
       if (prev && statusRank(prev.status) > statusRank(st)) {
         cmap.set(key, Object.assign({}, c, prev, { id: prev.id || rid, osId: prev.osId || rid, status: prev.status }));
@@ -2218,18 +2279,19 @@
   const urgOf = (ms) => (ms >= 300000 ? 'u2' : ms >= 120000 ? 'u1' : '');
   function cardPending(c) {
     const ms = Date.now() - ts(c.createdAt);
-    return '<article class="gc ' + urgOf(ms) + '" data-urg="1" data-id="' + esc(c.id) + '"><div class="gc-top"><span class="gc-table">' + esc(tableName(c.tableCode)) + '</span><span class="gc-zone">' + esc(ZONES[c.zone] || c.zone) + '</span></div>' +
+    const cid = realCallId(c) || c.id;
+    return '<article class="gc ' + urgOf(ms) + '" data-urg="1" data-id="' + esc(cid) + '"><div class="gc-top"><span class="gc-table">' + esc(tableName(c.tableCode)) + '</span><span class="gc-zone">' + esc(ZONES[c.zone] || c.zone) + '</span></div>' +
       '<div class="gc-reason">' + ic(REASON_IC[c.reason] || 'bell') + esc(REASONS[c.reason] || c.reason) + (c.released ? ' <span class="gp-chip wait">devolvido</span>' : '') + '</div>' +
       (c.note ? '<p class="gc-note">“' + esc(c.note) + '”</p>' : '') +
       '<div class="gc-foot"><span class="gc-timer" data-since="' + esc(c.createdAt) + '" title="Tempo à espera">' + ic('clock') + '<span>' + mmss(ms) + '</span></span>' +
-      '<div class="gc-actions"><button class="gb" type="button" data-act="accept" data-id="' + esc(c.id) + '">' + ic('check') + 'Aceitar</button></div></div></article>';
+      '<div class="gc-actions"><button class="gb" type="button" data-act="accept" data-id="' + esc(cid) + '">' + ic('check') + 'Aceitar</button></div></div></article>';
   }
   function cardActive(c, mine, admin) {
-    return '<article class="gc mine" data-id="' + esc(c.id) + '"><div class="gc-top"><span class="gc-table">' + esc(tableName(c.tableCode)) + '</span><span class="gc-zone">' + esc(ZONES[c.zone] || c.zone) + '</span></div>' +
+    return '<article class="gc mine" data-id="' + esc(realCallId(c) || c.id) + '"><div class="gc-top"><span class="gc-table">' + esc(tableName(c.tableCode)) + '</span><span class="gc-zone">' + esc(ZONES[c.zone] || c.zone) + '</span></div>' +
       '<div class="gc-reason">' + ic(REASON_IC[c.reason] || 'bell') + esc(REASONS[c.reason] || c.reason) + '</div>' + (c.note ? '<p class="gc-note">“' + esc(c.note) + '”</p>' : '') +
       '<div class="gc-foot"><div><span class="gc-state">' + (mine ? 'A caminho · em atendimento' : esc(c.by || 'Colega') + ' a atender') + '</span><br>' +
       '<span class="gc-timer" data-since="' + esc(c.acceptedAt || c.createdAt) + '" title="Tempo desde que foi aceite">' + ic('clock') + '<span>' + mmss(Date.now() - ts(c.acceptedAt || c.createdAt)) + '</span></span></div>' +
-      ((mine || admin) ? '<div class="gc-actions"><button class="gb ok" type="button" data-act="complete" data-id="' + esc(c.id) + '">' + ic('check') + 'Concluir</button><button class="gb line" type="button" data-act="release" data-id="' + esc(c.id) + '">' + ic('undo') + 'Devolver</button></div>' : '') + '</div></article>';
+      ((mine || admin) ? '<div class="gc-actions"><button class="gb ok" type="button" data-act="complete" data-id="' + esc(realCallId(c) || c.id) + '">' + ic('check') + 'Concluir</button><button class="gb line" type="button" data-act="release" data-id="' + esc(realCallId(c) || c.id) + '">' + ic('undo') + 'Devolver</button></div>' : '') + '</div></article>';
   }
   function tabCalls() {
     const me = S.me, t0 = startOfDay(Date.now()), raw = mergedCalls(), admin = me.role === 'admin';
@@ -2599,6 +2661,8 @@
       try {
         const ok = await finishStaffCall(id, a);
         if (!ok) toast(a === 'accept' ? 'Outro colega já aceitou este chamado.' : 'Não foi possível atualizar este chamado.', 'alert', 'err');
+      } catch (x) {
+        toast((x && x.message) || 'Não foi possível atualizar este chamado.', 'alert', 'err');
       } finally {
         S.acting = false;
         holdPaint(350);
