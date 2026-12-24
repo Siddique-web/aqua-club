@@ -3723,23 +3723,41 @@ const REVIEWS = [];
         email, password: pass,
         options: { data: { name, phone }, emailRedirectTo: guestRedirect() }
       });
-      if (error) throw error;
-      let user = data.user;
-      if (!data.session) {
+      let user = data && data.user;
+      if (error && /already registered|already been registered/i.test(error.message || '')) {
         const inn = await sb.auth.signInWithPassword({ email, password: pass });
-        if (inn.error && /Email not confirmed/i.test(inn.error.message || '')) {
-          showGuestWait(email);
-          guestMsg('ok', 'Conta criada. No iCloud abra o Mail, copie o código de 6 números e cole abaixo.');
-          return;
-        }
         if (inn.error) throw inn.error;
         user = inn.data.user;
+      } else if (error) {
+        throw error;
+      } else if (!data.session) {
+        const inn = await sb.auth.signInWithPassword({ email, password: pass });
+        if (inn.error && /Email not confirmed/i.test(inn.error.message || '')) {
+          const inn2 = await sb.auth.signInWithPassword({ email, password: pass });
+          if (inn2.error) {
+            showGuestWait(email);
+            guestMsg('ok', 'Conta criada. Se o Mail não abrir, toque em Entrar com a mesma palavra-passe.');
+            return;
+          }
+          user = inn2.data.user;
+        } else if (inn.error) {
+          throw inn.error;
+        } else {
+          user = inn.data.user;
+        }
       }
       await upsertCustomerRow(user, { name, phone });
       await loadGuest();
       if (!guest || !guest.id) {
+        const inn = await sb.auth.signInWithPassword({ email, password: pass });
+        if (!inn.error) {
+          await upsertCustomerRow(inn.data.user, { name, phone });
+          await loadGuest();
+        }
+      }
+      if (!guest || !guest.id) {
         showGuestWait(email);
-        guestMsg('ok', 'Conta criada. Confirme com o código do iCloud (6 números) ou o link.');
+        guestMsg('ok', 'Conta criada. Toque em Entrar com o mesmo e-mail e palavra-passe.');
         return;
       }
       rememberOnPhone(email, pass, name, phone);
@@ -7009,12 +7027,12 @@ const REVIEWS = [];
 </script>
 <script src="os-config.js?v=ops87"></script>
 <script src="tickets.js?v=ops115"></script>
-<script src="garcom.js?v=ops125"></script>
+<script src="garcom.js?v=ops126"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops125').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops126').catch(function () {});
   });
 }
 </script>
