@@ -3652,7 +3652,7 @@ const REVIEWS = [];
     const t = String((e && (e.message || e.error_description)) || e || '');
     if (/already registered|already been registered|User already registered/i.test(t)) return 'Este e-mail já tem conta. Entre.';
     if (/Invalid login credentials/i.test(t)) return 'E-mail ou palavra-passe incorrectos.';
-    if (/Email not confirmed/i.test(t)) return 'Esta conta já existe. Toque em Entrar com o mesmo e-mail e a palavra-passe. Não precisa de abrir o Mail.';
+    if (/Email not confirmed/i.test(t)) return 'A conta existe. Se o Mail não abrir, copie o código de 6 números ou toque em Entrar outra vez — iCloud, Gmail e os outros servem todos.';
     if (/Token has expired|otp_expired|expired/i.test(t)) return 'Este código já caducou. Toque em Reenviar e-mail.';
     if (/Token is invalid|otp_disabled|invalid.*(token|otp)/i.test(t)) return 'Código inválido. Copie os 6 números da mensagem iCloud, sem espaços.';
     if (/Password should be at least/i.test(t)) return 'A palavra-passe precisa de pelo menos 6 caracteres.';
@@ -3733,13 +3733,9 @@ const REVIEWS = [];
       } else if (!data.session) {
         const inn = await sb.auth.signInWithPassword({ email, password: pass });
         if (inn.error && /Email not confirmed/i.test(inn.error.message || '')) {
-          const inn2 = await sb.auth.signInWithPassword({ email, password: pass });
-          if (inn2.error) {
-            showGuestWait(email);
-            guestMsg('ok', 'Conta criada. Se o Mail não abrir, toque em Entrar com a mesma palavra-passe.');
-            return;
-          }
-          user = inn2.data.user;
+          showGuestWait(email);
+          guestMsg('ok', 'Conta criada. No iCloud copie o código de 6 números. Gmail e os outros: abra o e-mail ou toque em Entrar.');
+          return;
         } else if (inn.error) {
           throw inn.error;
         } else {
@@ -3805,8 +3801,15 @@ const REVIEWS = [];
       guestMsg('ok', 'Sessão iniciada. A conta ficou neste telemóvel.');
       setTimeout(() => wrapGuestDone(), 250);
     } catch (err) {
-      guestMsg('err', authErr(err));
-      if (/incorrectos|Invalid login/i.test(String((err && err.message) || ''))) showManualLogin(true);
+      const raw = String((err && (err.message || err.error_description)) || '');
+      if (/Email not confirmed/i.test(raw)) {
+        writePending({ email, password: pass });
+        showGuestWait(email);
+        guestMsg('ok', 'Conta encontrada. Cole o código de 6 números do e-mail (iCloud, Gmail, Outlook…).');
+      } else {
+        guestMsg('err', authErr(err));
+        if (/incorrectos|Invalid login/i.test(raw)) showManualLogin(true);
+      }
     } finally {
       guestBusy = false;
       if (btn) btn.disabled = false;
