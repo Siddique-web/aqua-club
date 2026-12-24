@@ -3729,9 +3729,9 @@ const REVIEWS = [];
       customer_phone: extra.phone
     };
     row.customer_user_id = guest.id;
-    if (window.AquaBus) AquaBus.pushCall(row);
     try {
       try { await initBackend(); } catch (e) { /* */ }
+      let sid = null;
       if (sb && guest && guest.id) {
         const { data, error } = await sb.rpc('create_call', {
           p_table: String(code),
@@ -3740,29 +3740,36 @@ const REVIEWS = [];
           p_device: DEVICE || null
         });
         if (error) throw error;
-        if (data && window.AquaBus) AquaBus.patchCall(localId, { serverId: data, customer_user_id: guest.id });
-        return data || localId;
+        sid = data;
+      } else if (callsLive() && AquaCalls.mode && AquaCalls.mode() === 'live') {
+        sid = await AquaCalls.createCall(String(code), reason, extra.note || loc, DEVICE);
+      } else if (window.AquaOS && AquaOS.live && AquaOS.live()) {
+        sid = await AquaOS.createCall(code, reason, extra);
       }
-      if (callsLive() && AquaCalls.mode && AquaCalls.mode() === 'live') {
-        const sid = await AquaCalls.createCall(String(code), reason, extra.note || loc, DEVICE);
-        if (sid && window.AquaBus) AquaBus.patchCall(localId, { serverId: sid, customer_user_id: guest.id });
-        return sid || localId;
+      if (sid) {
+        row.id = sid;
+        row.serverId = sid;
       }
-      if (window.AquaOS && AquaOS.live && AquaOS.live()) {
-        const sid = await AquaOS.createCall(code, reason, extra);
-        if (sid && window.AquaBus) AquaBus.patchCall(localId, { serverId: sid });
-        return sid || localId;
-      }
+      if (window.AquaBus) AquaBus.pushCall(row);
+      return sid || localId;
     } catch (e) {
+      if (window.AquaBus) AquaBus.pushCall(row);
       if (isMesaOcupadaErr(e)) throw new Error(mesaBusyText(Number.isFinite(n) ? n : 0));
       throw e;
     }
     return localId;
   }
   async function apiCancelCall(id) {
-    if (callsLive() && AquaCalls.mode && AquaCalls.mode() === 'live') { try { await AquaCalls.cancelCall(id); } catch (e) { /* */ } }
-    else if (window.AquaOS && AquaOS.live && AquaOS.live() && AquaOS.cancelCall) { try { await AquaOS.cancelCall(id); } catch (e) { /* */ } }
-    else if (callsLive()) await AquaCalls.cancelCall(id);
+    const pid = callUuid(id);
+    try {
+      if (sb && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) {
+        await sb.rpc('cancel_call', { p_id: pid });
+      } else if (callsLive() && AquaCalls.mode && AquaCalls.mode() === 'live') {
+        await AquaCalls.cancelCall(id);
+      } else if (window.AquaOS && AquaOS.live && AquaOS.live() && AquaOS.cancelCall) {
+        await AquaOS.cancelCall(id);
+      }
+    } catch (e) { /* */ }
     if (window.AquaBus) AquaBus.patchCall(id, { status: 'cancelled', closed_at: new Date().toISOString() });
     emit(id, { status: 'cancelled' });
   }
@@ -6901,12 +6908,12 @@ const REVIEWS = [];
 </script>
 <script src="os-config.js?v=ops87"></script>
 <script src="tickets.js?v=ops115"></script>
-<script src="garcom.js?v=ops120"></script>
+<script src="garcom.js?v=ops122"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops120').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops122').catch(function () {});
   });
 }
 </script>

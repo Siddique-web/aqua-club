@@ -52,9 +52,18 @@
   const ZONES = {
     sala: 'Sala', esplanada: 'Esplanada', snack: 'Cafeteria/Snack Bar', cafeteria: 'Cafeteria/Snack Bar', rooftop: 'Rooftop',
     piscina: 'Piscina', ginasio: 'Ginásio', bar: 'Bar', kids: 'Aqua Kids', bilhar: 'Bilhar',
-    lounge: 'Lounge', parque: 'Parque', recepcao: 'Recepção', wc: 'WC', all: 'Recinto', 'sala-principal': 'Sala'
+    lounge: 'Lounge', parque: 'Parque', recepcao: 'Recepção', wc: 'WC', all: 'Recinto',
+    'sala-principal': 'Sala', mesa: 'Sala'
   };
-  const tableName = (c) => { const m = /^Mesa-(\d+)/i.exec(c || ''); return m ? 'Mesa ' + m[1] : String(c || '').replace(/-/g, ' '); };
+  const tableName = (c) => {
+    const raw = String(c || '');
+    const m = /^Mesa-(\d+)/i.exec(raw);
+    if (m) return 'Mesa ' + m[1];
+    if (/^\d+$/.test(raw.trim())) return 'Mesa ' + raw.trim();
+    const n = parseInt(raw.replace(/\D/g, ''), 10);
+    if (/^Mesa\s+\d+/i.test(raw)) return 'Mesa ' + n;
+    return raw.replace(/-/g, ' ');
+  };
   const GOAL = 15;   // meta diária de atendimentos (apenas motivacional)
   const PERIODS = [[1, 'Hoje'], [7, '7 dias'], [30, '30 dias']];
 
@@ -234,29 +243,23 @@
         const { data, error } = await c.from('waiter_calls').select('*').eq('accepted_by_user', s.id).gte('created_at', iso(sinceMs)).order('created_at', { ascending: false }).limit(1000);
         if (error) throw fail(error); return (data || []).map(norm);
       },
+      async setCall(action, spec) {
+        const args = {
+          p_action: action,
+          p_id: isUuid(spec && spec.id) ? String(spec.id).toLowerCase() : null,
+          p_table: (spec && spec.table) || null,
+          p_reason: normReason((spec && spec.reason) || '') || (spec && spec.reason) || null,
+          p_note: (spec && spec.note) || null
+        };
+        const data = await rpc('staff_set_call', args);
+        if (data && data.ok === false && data.reason === 'taken') return data;
+        if (data && data.ok === false) throw new Error(data.error || 'Não foi possível atualizar este chamado.');
+        if (rpcOk(data) || (data && data.id)) return data;
+        throw new Error('Não foi possível atualizar este chamado.');
+      },
       async acceptCall(id) {
-        const pid = String(id || '').toLowerCase();
-        const data = await rpc('accept_call', { p_id: pid });
-        if (rpcOk(data)) return true;
-        if (data && data.ok === false && data.reason === 'taken') return false;
-        const c = await need();
-        const s = await api.session();
-        const me = await api.profile().catch(() => null);
-        const { data: row } = await c.from('waiter_calls').select('id,status,accepted_by_user').eq('id', pid).maybeSingle();
-        if (row && ['accepted', 'completed'].includes(row.status) && s && String(row.accepted_by_user || '') === String(s.id)) return true;
-        if (row && row.status === 'pending' && s) {
-          const patch = {
-            status: 'accepted',
-            accepted_by_user: s.id,
-            accepted_by_name: (me && me.name) || 'Equipa',
-            accepted_at: new Date().toISOString()
-          };
-          if (me && me.id) patch.accepted_by_id = me.id;
-          const { data: upd, error } = await c.from('waiter_calls').update(patch).eq('id', pid).eq('status', 'pending').select('id');
-          if (error) throw fail(error);
-          if (upd && upd.length) return true;
-        }
-        return false;
+        const data = await rpc('accept_call', { p_id: String(id || '').toLowerCase() });
+        return rpcOk(data) || !!(data && data.id);
       },
       completeCall: (id) => rpc('complete_call', { p_id: String(id || '').toLowerCase() }).then(rpcOk),
       releaseCall: (id) => rpc('release_call', { p_id: String(id || '').toLowerCase() }).then(rpcOk),
@@ -267,7 +270,7 @@
       },
       async heartbeat() {
         const c = await need();
-        await c.rpc('heartbeat');
+        await c.rpc('heartbeat', { p_table: null });
       },
       async people() {
         const c = await need();
@@ -1068,11 +1071,14 @@
   function applyCallLists(osId, patch) {
     const st = patch.status === 'closed' ? 'completed' : patch.status;
     const key = String(osId).replace(/^os-/, '');
+    const src = findCallRow(osId);
+    const open = src ? openCallKey(src) : '';
     const touch = (c) => {
       if (!c) return;
       const ck = callMergeKey(c);
       const want = callMergeKey({ id: osId, osId: osId, serverId: osId });
-      if (ck !== want && String(c.id) !== String(osId) && String(c.id) !== key && String(c.osId || '') !== key) return;
+      const sameOpen = open && openCallKey(c) === open;
+      if (!sameOpen && ck !== want && String(c.id) !== String(osId) && String(c.id) !== key && String(c.osId || '') !== key) return;
       c.status = st;
       if (patch.accepted_at) { c.acceptedAt = patch.accepted_at; c.accepted_at = patch.accepted_at; }
       else if (st === 'pending') { c.acceptedAt = null; c.accepted_at = null; }
@@ -1086,18 +1092,21 @@
     (S.mine || []).forEach(touch);
     if (S.osDesk && S.osDesk.calls) S.osDesk.calls.forEach(touch);
   }
+  function findCallRow(id) {
+    const raw = bareCallId(id);
+    return mergedCalls().find((c) => {
+      const a = bareCallId(c.id);
+      const b = bareCallId(c.osId || c.serverId);
+      return a === String(id) || a === raw || b === raw || String(c.id) === String(id);
+    }) || (S.calls || []).find((c) => String(c.id) === String(id) || bareCallId(c.id) === raw) || null;
+  }
   function cloudCallId(id) {
     const raw = bareCallId(id);
     if (isUuid(raw)) return raw.toLowerCase();
-    const hit = mergedCalls().find((c) => {
-      const a = bareCallId(c.id);
-      const b = bareCallId(c.osId || c.serverId);
-      return a === String(id) || a === raw || b === raw || callMergeKey(c) === callMergeKey({ id: raw, osId: raw });
-    });
+    const hit = findCallRow(id);
     let cand = hit && [hit.osId, hit.serverId, hit.id].map(bareCallId).find(isUuid);
     if (!cand) {
-      const probe = hit || (S.calls || []).find((c) => String(c.id) === String(id) || String(c.id) === raw);
-      const want = probe && openCallKey(probe);
+      const want = hit && openCallKey(hit);
       if (want) {
         const same = [].concat(S.calls || [], mergedCalls()).find((c) => openCallKey(c) === want && isUuid(realCallId(c)));
         if (same) cand = realCallId(same);
@@ -1106,24 +1115,52 @@
     return isUuid(cand) ? String(cand).toLowerCase() : raw;
   }
   async function persistCloudCall(id, action) {
-    let raw = cloudCallId(id);
     const be = backend();
-    if (!be || !be.acceptCall) return true;
-    if (be.mode === 'live' && !isUuid(raw)) {
-      throw new Error('Este chamado ainda não está na nuvem. Actualize a página e tente de novo.');
-    }
-    const run = async () => {
-      if (action === 'accept') return rpcOk(await be.acceptCall(raw));
-      if (action === 'complete') return rpcOk(await be.completeCall(raw));
-      if (action === 'release') return rpcOk(await be.releaseCall(raw));
-      return true;
+    if (!be || !be.acceptCall) return { ok: true, id };
+    const row = findCallRow(id);
+    const spec = {
+      id: cloudCallId(id),
+      table: (row && (row.tableCode || row.place || row.table_code || row.note)) || '',
+      reason: row && (row.reason || ''),
+      note: row && (row.note || '')
     };
-    try {
-      if (await run()) return true;
-    } catch (e) {
-      throw e;
+    if (be.mode === 'live' && be.setCall) {
+      try {
+        const r = await be.setCall(action, spec);
+        if (r && r.ok === false && r.reason === 'taken') return false;
+        if (!r || r.ok === false) return false;
+        const sid = r.id ? String(r.id) : spec.id;
+        if (row) {
+          row.id = sid;
+          row.osId = sid;
+          row.serverId = sid;
+          if (r.status) row.status = r.status === 'closed' ? 'completed' : r.status;
+          if (r.by) row.by = r.by;
+        }
+        if (window.AquaBus) {
+          AquaBus.patchCall(id, { serverId: sid, status: r.status || (action === 'accept' ? 'accepted' : action === 'complete' ? 'closed' : 'pending') });
+          AquaBus.patchCall(sid, { serverId: sid });
+        }
+        return { ok: true, id: sid, status: r.status, by: r.by };
+      } catch (e) {
+        if (isUuid(spec.id)) {
+          const ok = action === 'accept' ? rpcOk(await be.acceptCall(spec.id))
+            : action === 'complete' ? rpcOk(await be.completeCall(spec.id))
+              : rpcOk(await be.releaseCall(spec.id));
+          if (ok) return { ok: true, id: spec.id };
+        }
+        throw e;
+      }
     }
-    return false;
+    const raw = spec.id;
+    if (be.mode === 'live' && !isUuid(raw)) {
+      throw new Error('Não foi possível gravar este chamado na nuvem.');
+    }
+    const ok = action === 'accept' ? rpcOk(await be.acceptCall(raw))
+      : action === 'complete' ? rpcOk(await be.completeCall(raw))
+        : action === 'release' ? rpcOk(await be.releaseCall(raw))
+          : true;
+    return ok ? { ok: true, id: raw } : false;
   }
   async function finishStaffCall(id, action) {
     const osId = String(id).replace(/^os-/, '');
@@ -1131,7 +1168,8 @@
     const name = (S.me && S.me.name) || 'Garçom';
     const uid = (S.me && (S.me.user_id || S.me.id)) || null;
     const saved = await persistCloudCall(id, action);
-    if (!saved) return false;
+    if (!saved || saved.ok === false) return false;
+    const cloudId = saved.id || osId;
     const patch = action === 'accept'
       ? { status: 'accepted', accepted_at: now, waiterName: name, byUser: uid }
       : action === 'complete'
@@ -1152,13 +1190,12 @@
     }
     if (window.AquaBus) {
       AquaBus.patchCall(osId, patch);
-      const cloud = cloudCallId(id);
-      if (cloud !== osId) AquaBus.patchCall(cloud, patch);
+      if (cloudId && String(cloudId) !== String(osId)) AquaBus.patchCall(cloudId, patch);
     }
     applyCallLists(osId, patch);
+    if (cloudId && String(cloudId) !== String(osId)) applyCallLists(cloudId, patch);
     try {
-      const cloud = cloudCallId(id);
-      window.dispatchEvent(new CustomEvent('aq-call', { detail: Object.assign({ id: cloud || osId, serverId: cloud || osId }, patch) }));
+      window.dispatchEvent(new CustomEvent('aq-call', { detail: Object.assign({ id: cloudId || osId, serverId: cloudId || osId }, patch) }));
     } catch (e) { /* */ }
     toast(
       action === 'accept' ? 'Chamado aceite — o cliente já vê que está a caminho.'
