@@ -1,0 +1,12 @@
+<!--
+  Supabase → Authentication → Email Templates → Confirm signup
+  Substitua o HTML do modelo por este texto (o iCloud esconde botões; o código de 6 números é o que o cliente cola no site).
+-->
+<h2>Confirmar conta Aqua Club</h2>
+<p>Olá,</p>
+<p>O seu código de confirmação é:</p>
+<p style="font-size:28px;letter-spacing:6px;font-weight:800">{{ .Token }}</p>
+<p>Abra o site Aqua Club, escreva este código no ecrã «Confirmar código» e entre.</p>
+<p>Se o código não funcionar, toque neste link no Safari (não no preview do Mail):</p>
+<p><a href="{{ .ConfirmationURL }}">Confirmar a minha conta</a></p>
+<p>Aqua Club</p>

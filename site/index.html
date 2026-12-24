@@ -1087,6 +1087,8 @@ html:not(.staff-chrome) .fabs{bottom:max(.75rem, env(safe-area-inset-bottom,0px)
 .guest-wait{display:grid;gap:.7rem;padding:.35rem 0 .2rem;text-align:center}
 .guest-wait p{margin:0;font:600 .9rem/1.45 var(--fb);color:#223}
 .guest-wait b{word-break:break-all}
+.guest-otp-lab{display:grid;gap:.35rem;text-align:left;font:800 .78rem var(--fh);color:#111}
+.guest-otp{width:100%;box-sizing:border-box;letter-spacing:.28em;font:800 1.35rem/1.2 ui-monospace,Menlo,Consolas,monospace;text-align:center;padding:.75rem .6rem;border:1.5px solid var(--cyan-line);border-radius:14px;background:#F3F7FB}
 .dlg::backdrop{background:rgba(0,20,35,.62)}
 .dlg[open]{animation:sheet .35s ease}
 @keyframes sheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -2219,7 +2221,8 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
     </div>
     <form class="guest-form" id="guestFormUp" novalidate>
       <label><span class="g-ico-lab"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Nome completo</span><input name="name" id="gName" autocomplete="name" maxlength="80" required placeholder="Como no documento"></label>
-      <label><span class="g-ico-lab"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>E-mail válido</span><input name="email" id="gEmailUp" type="email" autocomplete="email" required placeholder="nome@email.com"></label>
+      <label><span class="g-ico-lab"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>E-mail válido</span><input name="email" id="gEmailUp" type="email" autocomplete="email" required placeholder="nome@icloud.com ou Gmail"></label>
+      <p class="guest-hint">iCloud, Gmail, Outlook e Hide My Email da Apple servem. Abra o e-mail no mesmo telemóvel.</p>
       <label><span class="g-ico-lab"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>Número de WhatsApp</span><input name="phone" id="gPhone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="84 000 0000" maxlength="15"></label>
       <p class="guest-hint">Tem de ser o contacto onde tem WhatsApp. Fica gravado na sua conta e em todos os pedidos.</p>
       <label><span class="g-ico-lab"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Palavra-passe</span><input name="password" id="gPassUp" type="password" autocomplete="new-password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
@@ -2252,9 +2255,14 @@ html.aq-pause .wcol,html.aq-pause .story-ring,html.aq-pause .w,html.aq-pause .bu
       <p class="guest-msg" id="gMsgIn" role="alert"></p>
     </form>
     <div class="guest-wait" id="guestWaitMail" hidden>
-      <p>Enviámos um e-mail para <b id="guestWaitTo"></b>.</p>
-      <p>Abra essa mensagem neste telemóvel e toque em confirmar. Volta automaticamente a este ecrã com a conta já ligada.</p>
-      <button class="btn btn-cyan btn-block" type="button" id="guestWaitIn">Já confirmei — entrar</button>
+      <p>Enviámos a confirmação para <b id="guestWaitTo"></b>.</p>
+      <p>No <b>iCloud / Mail da Apple</b> o link muitas vezes não abre. Use o <b>código de 6 números</b> da mensagem, ou cole o link aqui.</p>
+      <label class="guest-otp-lab">Código do e-mail
+        <input id="guestOtp" class="guest-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="128" placeholder="000000" aria-label="Código de confirmação">
+      </label>
+      <button class="btn btn-cyan btn-block" type="button" id="guestOtpGo">Confirmar código</button>
+      <button class="btn btn-line btn-block" type="button" id="guestWaitIn">Já toquei no link — entrar</button>
+      <button class="btn btn-line btn-block" type="button" id="guestWaitResend">Reenviar e-mail</button>
       <button class="btn btn-line btn-block" type="button" id="guestWaitBack">Voltar</button>
     </div>
   </div>
@@ -2868,7 +2876,7 @@ const REVIEWS = [];
             s.onload = ok; s.onerror = no; document.head.appendChild(s);
           });
         }
-        sb = window.supabase.createClient(url, key, { auth: { storageKey: 'aq-guest-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+        sb = window.supabase.createClient(url, key, { auth: { storageKey: 'aq-guest-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
         sb.auth.onAuthStateChange((ev) => {
           if (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') loadGuest();
           if (ev === 'SIGNED_OUT') { guest = null; paintAccountBox(); paintAccountUi(); }
@@ -2888,7 +2896,10 @@ const REVIEWS = [];
     return sbBoot;
   }
   let guest = null, pendingGuestFn = null, guestBusy = false;
-  const emailOk = (v) => /^\S+@\S+\.\S+$/.test(String(v || '').trim());
+  const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+  function normMail(v) {
+    return String(v || '').trim().toLowerCase().replace(/@me\.com$/i, '@icloud.com').replace(/@mac\.com$/i, '@icloud.com');
+  }
   const PENDING_KEY = 'aq-guest-pending';
   const VAULT_KEY = 'aq-guest-vault';
   function guestRedirect() {
@@ -3053,6 +3064,68 @@ const REVIEWS = [];
     if (up) up.hidden = true;
     if (inn) inn.hidden = true;
     if (seg) seg.hidden = true;
+    const otp = $('#guestOtp');
+    if (otp) { otp.value = ''; setTimeout(() => { try { otp.focus(); } catch (e) { /* */ } }, 200); }
+  }
+  function waitEmail() {
+    const p = readPending();
+    return normMail((p && p.email) || ($('#guestWaitTo') && $('#guestWaitTo').textContent) || ($('#gEmailUp') && $('#gEmailUp').value) || '');
+  }
+  async function finishAfterConfirm() {
+    await loadGuest();
+    if (!(guest && guest.id)) {
+      try { await enterWithPending(); } catch (e) { /* */ }
+      await loadGuest();
+    }
+    if (guest && guest.id) {
+      const p = readPending();
+      if (p) await upsertCustomerRow((await sb.auth.getUser()).data.user, p);
+      await loadGuest();
+      hideGuestWait();
+      welcomeGuest();
+      return true;
+    }
+    return false;
+  }
+  async function confirmSignupCode() {
+    const raw = String(($('#guestOtp') && $('#guestOtp').value) || '').trim();
+    const email = waitEmail();
+    if (!raw) { guestMsg('err', 'Escreva o código de 6 números do iCloud, ou cole o link da mensagem.'); return; }
+    try { await initBackend(); } catch (e) { /* */ }
+    if (!sb) { guestMsg('err', 'Sem ligação à nuvem.'); return; }
+    guestMsg('', 'A confirmar…');
+    let last = null;
+    if (/https?:\/\//i.test(raw) || /token_hash=|\bcode=|type=signup/i.test(raw)) {
+      try {
+        const u = new URL(raw, location.origin);
+        const tokenHash = u.searchParams.get('token_hash') || u.searchParams.get('token');
+        const code = u.searchParams.get('code');
+        const typeRaw = u.searchParams.get('type') || 'signup';
+        if (code && sb.auth.exchangeCodeForSession) {
+          const r = await sb.auth.exchangeCodeForSession(code);
+          if (!r.error && await finishAfterConfirm()) return;
+          last = r.error;
+        }
+        if (tokenHash) {
+          for (const kind of [typeRaw, 'signup', 'email', 'magiclink']) {
+            const r = await sb.auth.verifyOtp({ token_hash: tokenHash, type: kind });
+            if (!r.error && await finishAfterConfirm()) return;
+            last = r.error;
+          }
+        }
+      } catch (e) { last = e; }
+    }
+    const token = raw.replace(/\s+/g, '');
+    if (/^[0-9A-Za-z]{4,12}$/.test(token)) {
+      for (const kind of ['signup', 'email', 'magiclink']) {
+        try {
+          const r = await sb.auth.verifyOtp({ email, token, type: kind });
+          if (!r.error && await finishAfterConfirm()) return;
+          last = r.error;
+        } catch (e) { last = e; }
+      }
+    }
+    guestMsg('err', authErr(last) || 'Código incorrecto ou já usado. Peça um e-mail novo.');
   }
   function hideGuestWait() {
     const w = $('#guestWaitMail');
@@ -3579,9 +3652,11 @@ const REVIEWS = [];
     const t = String((e && (e.message || e.error_description)) || e || '');
     if (/already registered|already been registered|User already registered/i.test(t)) return 'Este e-mail já tem conta. Entre.';
     if (/Invalid login credentials/i.test(t)) return 'E-mail ou palavra-passe incorrectos.';
-    if (/Email not confirmed/i.test(t)) return 'Confirme o e-mail e depois entre.';
+    if (/Email not confirmed/i.test(t)) return 'Confirme o e-mail: no iCloud use o código de 6 números, não só o botão.';
+    if (/Token has expired|otp_expired|expired/i.test(t)) return 'Este código já caducou. Toque em Reenviar e-mail.';
+    if (/Token is invalid|otp_disabled|invalid.*(token|otp)/i.test(t)) return 'Código inválido. Copie os 6 números da mensagem iCloud, sem espaços.';
     if (/Password should be at least/i.test(t)) return 'A palavra-passe precisa de pelo menos 6 caracteres.';
-    if (/invalid.*email/i.test(t)) return 'Indique um e-mail válido.';
+    if (/invalid.*email/i.test(t)) return 'Indique um e-mail válido (icloud.com, gmail.com, etc.).';
     if (/rate limit|too many/i.test(t)) return 'Demasiadas tentativas. Espere um minuto.';
     return t || 'Não foi possível continuar.';
   }
@@ -3593,11 +3668,29 @@ const REVIEWS = [];
     if (b) applySavedAccount(b.getAttribute('data-saved-mail'));
   });
   $('#guestWaitIn')?.addEventListener('click', async () => {
+    const typed = String(($('#guestOtp') && $('#guestOtp').value) || '').trim();
+    if (typed) { await confirmSignupCode(); return; }
     guestMsg('', 'A confirmar…');
     try {
       await initBackend();
-      if (await enterWithPending()) { hideGuestWait(); welcomeGuest(); }
-      else guestMsg('err', 'Ainda não confirmou o e-mail. Abra a mensagem e toque no link.');
+      if (await finishAfterConfirm()) return;
+      guestMsg('err', 'No iCloud o link costuma falhar. Escreva o código de 6 números da mensagem e toque em Confirmar código.');
+    } catch (err) {
+      guestMsg('err', authErr(err));
+    }
+  });
+  $('#guestOtpGo')?.addEventListener('click', () => confirmSignupCode());
+  $('#guestOtp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmSignupCode(); } });
+  $('#guestWaitResend')?.addEventListener('click', async () => {
+    const email = waitEmail();
+    if (!emailOk(email)) { guestMsg('err', 'Não há e-mail para reenviar.'); return; }
+    try { await initBackend(); } catch (e) { /* */ }
+    if (!sb) { guestMsg('err', 'Sem ligação à nuvem.'); return; }
+    guestMsg('', 'A reenviar…');
+    try {
+      const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: guestRedirect() } });
+      if (error) throw error;
+      guestMsg('ok', 'Novo e-mail enviado para ' + email + '. No iCloud copie o código, não o link.');
     } catch (err) {
       guestMsg('err', authErr(err));
     }
@@ -3607,7 +3700,7 @@ const REVIEWS = [];
     e.preventDefault();
     guestMsg('', '');
     const name = $('#gName').value.trim().replace(/\s+/g, ' ');
-    const email = $('#gEmailUp').value.trim().toLowerCase();
+    const email = normMail($('#gEmailUp').value);
     const phone = mzPhone($('#gPhone').value);
     const pass = $('#gPassUp').value;
     const pass2 = $('#gPass2').value;
@@ -3636,7 +3729,7 @@ const REVIEWS = [];
         const inn = await sb.auth.signInWithPassword({ email, password: pass });
         if (inn.error && /Email not confirmed/i.test(inn.error.message || '')) {
           showGuestWait(email);
-          guestMsg('ok', 'Conta criada. Abra o e-mail neste telemóvel e toque em confirmar.');
+          guestMsg('ok', 'Conta criada. No iCloud abra o Mail, copie o código de 6 números e cole abaixo.');
           return;
         }
         if (inn.error) throw inn.error;
@@ -3646,7 +3739,7 @@ const REVIEWS = [];
       await loadGuest();
       if (!guest || !guest.id) {
         showGuestWait(email);
-        guestMsg('ok', 'Conta criada. Confirme o e-mail; depois entram os dados já guardados neste telemóvel.');
+        guestMsg('ok', 'Conta criada. Confirme com o código do iCloud (6 números) ou o link.');
         return;
       }
       rememberOnPhone(email, pass, name, phone);
@@ -3671,7 +3764,7 @@ const REVIEWS = [];
     const confirmOn = $('#gConfirmBox') && !$('#gConfirmBox').hidden;
     const savedRow = confirmOn ? (findSaved($('#gEmailIn')?.value) || vaultRows()[0]) : null;
     if (savedRow) fillLogin(savedRow.email, savedRow.password);
-    const email = String((savedRow && savedRow.email) || $('#gEmailIn').value || '').trim().toLowerCase();
+    const email = normMail((savedRow && savedRow.email) || $('#gEmailIn').value || '');
     const pass = String((savedRow && savedRow.password) || $('#gPassIn').value || '');
     if (!emailOk(email)) { guestMsg('err', 'Indique o e-mail da conta.'); showManualLogin(true); return; }
     if (!pass) { guestMsg('err', 'Indique a palavra-passe.'); showManualLogin(true); return; }
@@ -6908,12 +7001,12 @@ const REVIEWS = [];
 </script>
 <script src="os-config.js?v=ops87"></script>
 <script src="tickets.js?v=ops115"></script>
-<script src="garcom.js?v=ops122"></script>
+<script src="garcom.js?v=ops123"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops122').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops123').catch(function () {});
   });
 }
 </script>
