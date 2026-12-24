@@ -3652,7 +3652,7 @@ const REVIEWS = [];
     const t = String((e && (e.message || e.error_description)) || e || '');
     if (/already registered|already been registered|User already registered/i.test(t)) return 'Este e-mail já tem conta. Entre.';
     if (/Invalid login credentials/i.test(t)) return 'E-mail ou palavra-passe incorrectos.';
-    if (/Email not confirmed/i.test(t)) return 'Confirme o e-mail: no iCloud use o código de 6 números, não só o botão.';
+    if (/Email not confirmed/i.test(t)) return 'Esta conta já existe. Toque em Entrar com o mesmo e-mail e a palavra-passe. Não precisa de abrir o Mail.';
     if (/Token has expired|otp_expired|expired/i.test(t)) return 'Este código já caducou. Toque em Reenviar e-mail.';
     if (/Token is invalid|otp_disabled|invalid.*(token|otp)/i.test(t)) return 'Código inválido. Copie os 6 números da mensagem iCloud, sem espaços.';
     if (/Password should be at least/i.test(t)) return 'A palavra-passe precisa de pelo menos 6 caracteres.';
@@ -7001,12 +7001,12 @@ const REVIEWS = [];
 </script>
 <script src="os-config.js?v=ops87"></script>
 <script src="tickets.js?v=ops115"></script>
-<script src="garcom.js?v=ops123"></script>
+<script src="garcom.js?v=ops124"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops123').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops124').catch(function () {});
   });
 }
 </script>

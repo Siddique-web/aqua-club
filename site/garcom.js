@@ -813,7 +813,8 @@
   /* ====================================================================== ALERTAS (som, vibração, título, notificação) */
   let actx = null;
   function unlockAudio() { try { if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); } if (actx && actx.state === 'suspended') actx.resume(); } catch (e) { /* */ } }
-  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  document.addEventListener('pointerdown', unlockAudio);
+  document.addEventListener('keydown', unlockAudio);
   function beep() {
     try { unlockAudio(); if (!actx) return; const t = actx.currentTime;
       [[880, 0], [1175, 0.17], [1568, 0.34]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f;
@@ -857,8 +858,12 @@
     }
     return fresh;
   }
+  function isCloudCall(c) {
+    if (!c) return false;
+    return isUuid(realCallId(c)) || isUuid(c.osId) || isUuid(c.serverId) || isUuid(c.id);
+  }
   function pingNewCalls(pending) {
-    const pend = pending || [];
+    const pend = (pending || []).filter((c) => c && c.status === 'pending' && (mode() !== 'live' || isCloudCall(c)));
     const c = pend[0];
     ringOnce('call', pend, c
       ? '<b>Novo chamado</b> · ' + esc(tableName(c.tableCode)) + ' — ' + esc(REASONS[c.reason] || c.reason) + (pend.length > 1 ? ' (+' + (pend.length - 1) + ')' : '')
@@ -1053,7 +1058,7 @@
           mapped = (d.calls || []).map(mapOsCall);
         }
       } catch (e) { /* estático */ }
-      const local = busCalls();
+      const local = mode() === 'live' ? busCalls().filter(isCloudCall) : busCalls();
       const seen = new Map(mapped.map((c) => [callMergeKey(c), c]));
       local.forEach((c) => {
         const k = callMergeKey(c);
@@ -1278,6 +1283,7 @@
     be.heartbeat().catch(() => {});
   }
   function startWork() {
+    unlockAudio();
     stopWork(); const be = backend(); if (!be) return;
     S.unsub = be.subscribe(() => { clearTimeout(deb); deb = setTimeout(pulseLive, 180); });
     S.pollT = setInterval(() => { pulseLive(); }, 8000);
@@ -1302,7 +1308,9 @@
     if (!S.me || !S.me.active) return;
     const be = backend(); if (!be) return;
     try {
-      const list = await be.listCalls(Date.now() - 864e5), prev = sigOf(S.calls); S.calls = list;
+      const list = await be.listCalls(Date.now() - 864e5), prev = sigOf(S.calls);
+      S.calls = mode() === 'live' ? (list || []).filter(isCloudCall) : list;
+      if (mode() === 'live') S.liveCalls = (S.liveCalls || []).filter(isCloudCall);
       mergeLiveIntoCalls();
       const pend = mergedCalls().filter((c) => c.status === 'pending');
       paintCallBadge();
@@ -1694,7 +1702,8 @@
     return Array.from(cmap.values());
   }
   function mergedCalls() {
-    return foldCalls([].concat(S.calls || [], S.liveCalls || [], S.mine || [], (S.osDesk && S.osDesk.calls) || [], (S.team && S.team.calls) || []));
+    const all = foldCalls([].concat(S.calls || [], S.liveCalls || [], S.mine || [], (S.osDesk && S.osDesk.calls) || [], (S.team && S.team.calls) || []));
+    return mode() === 'live' ? all.filter(isCloudCall) : all;
   }
   function paintCallBadge() {
     setBadge(mergedCalls().filter((c) => c.status === 'pending').length);
