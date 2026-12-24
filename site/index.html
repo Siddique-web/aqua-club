@@ -6258,11 +6258,17 @@ const REVIEWS = [];
   let callPoll = 0;
   function callUuid(id) { return String(id || '').replace(/^os-/, '').replace(/^sb-/i, ''); }
   async function fetchCallStatus(id) {
-    const pid = callUuid(id);
+    const pid = String(callUuid(id) || '').toLowerCase();
     if (sb && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) {
-      const { data } = await sb.rpc('call_status', { p_id: pid });
-      const r = Array.isArray(data) ? data[0] : data;
-      if (r && r.status) return { status: r.status === 'closed' ? 'completed' : r.status, by: r.accepted_by_name || '', createdAt: r.created_at, acceptedAt: r.accepted_at };
+      try {
+        const { data } = await sb.rpc('call_status', { p_id: pid });
+        const r = Array.isArray(data) ? data[0] : data;
+        if (r && r.status) return { status: r.status === 'closed' ? 'completed' : r.status, by: r.accepted_by_name || '', createdAt: r.created_at, acceptedAt: r.accepted_at };
+      } catch (e) { /* tabela */ }
+      try {
+        const { data: row } = await sb.from('waiter_calls').select('status,accepted_by_name,created_at,accepted_at,completed_at').eq('id', pid).maybeSingle();
+        if (row && row.status) return { status: row.status === 'closed' ? 'completed' : row.status, by: row.accepted_by_name || '', createdAt: row.created_at, acceptedAt: row.accepted_at };
+      } catch (e) { /* rpc já tentado */ }
     }
     if (window.AquaOS && AquaOS.live && AquaOS.live() && AquaOS.callStatus) {
       const r = await AquaOS.callStatus(id);
@@ -6280,15 +6286,16 @@ const REVIEWS = [];
     return null;
   }
   function bindGuestCallRt(id) {
-    const pid = callUuid(id);
+    const pid = String(callUuid(id) || '').toLowerCase();
     if (!sb || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return () => {};
+    const push = (row) => {
+      if (!row || String(row.id || '').toLowerCase() !== pid) return;
+      emit(id, { status: row.status === 'closed' ? 'completed' : row.status, by: row.accepted_by_name || '', createdAt: row.created_at, acceptedAt: row.accepted_at });
+    };
     try {
-      const ch = sb.channel('guest-call-' + pid)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'waiter_calls', filter: 'id=eq.' + pid }, (p) => {
-          const row = p && p.new;
-          if (!row) return;
-          emit(id, { status: row.status === 'closed' ? 'completed' : row.status, by: row.accepted_by_name || '', createdAt: row.created_at, acceptedAt: row.accepted_at });
-        })
+      const ch = sb.channel('guest-call-' + pid + '-' + Date.now())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'waiter_calls', filter: 'id=eq.' + pid }, (p) => push(p && p.new))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'waiter_calls' }, (p) => push(p && p.new))
         .subscribe();
       return () => { try { sb.removeChannel(ch); } catch (e) { /* */ } };
     } catch (e) { return () => {}; }
@@ -6296,7 +6303,8 @@ const REVIEWS = [];
   function armCall(id) {
     if (stopCall) stopCall();
     const unwatch = watch(id, (d) => {
-      if (!call || String(call.id) !== String(id)) return;
+      if (!call) return;
+      if (String(call.id) !== String(id) && callUuid(call.id) !== callUuid(id)) return;
       const st = d.status === 'closed' ? 'completed' : d.status;
       call.status = st;
       if (st === 'accepted') { call.tAcc = call.tAcc || Date.now(); call.by = d.by || call.by; if (d.createdAt && d.acceptedAt) call.respMs = Date.parse(d.acceptedAt) - Date.parse(d.createdAt); }
@@ -6307,14 +6315,14 @@ const REVIEWS = [];
     clearInterval(callTimer); callTimer = 0;
     clearInterval(callPoll);
     const tick = async () => {
-      if (!call || String(call.id) !== String(id)) { clearInterval(callPoll); return; }
+      if (!call || (String(call.id) !== String(id) && callUuid(call.id) !== callUuid(id))) { clearInterval(callPoll); return; }
       try {
         const r = await fetchCallStatus(id);
         if (r) { emit(id, r); if (r.status === 'completed' || r.status === 'cancelled' || r.status === 'closed') clearInterval(callPoll); }
       } catch (e) { /* tenta de novo */ }
     };
     tick();
-    callPoll = setInterval(tick, 1200);
+    callPoll = setInterval(tick, 700);
     const onLive = (ev) => {
       const c = ev && ev.detail;
       if (!c || !call) return;
@@ -7001,12 +7009,12 @@ const REVIEWS = [];
 </script>
 <script src="os-config.js?v=ops87"></script>
 <script src="tickets.js?v=ops115"></script>
-<script src="garcom.js?v=ops124"></script>
+<script src="garcom.js?v=ops125"></script>
 <script src="os-bridge.js?v=ops87"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=ops124').catch(function () {});
+    navigator.serviceWorker.register('sw.js?v=ops125').catch(function () {});
   });
 }
 </script>
